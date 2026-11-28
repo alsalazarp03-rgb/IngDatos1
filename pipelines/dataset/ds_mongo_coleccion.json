@@ -1,0 +1,24 @@
+{
+	"name": "ds_mongo_coleccion",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_mongo_atlas",
+			"type": "LinkedServiceReference"
+		},
+		"parameters": {
+			"coleccion": {
+				"type": "string",
+				"defaultValue": "garage"
+			}
+		},
+		"annotations": [],
+		"type": "MongoDbAtlasCollection",
+		"schema": [],
+		"typeProperties": {
+			"collection": {
+				"value": "@dataset().coleccion",
+				"type": "Expression"
+			}
+		}
+	}
+}

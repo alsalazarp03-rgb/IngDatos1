@@ -1,0 +1,91 @@
+{
+	"name": "pl_copia_mongo_raw",
+	"properties": {
+		"description": "Extrae las colecciones garage, pool, bsmt y misc de MongoDB Atlas y las deja como JSON en raw/mongo (los Data Flows no leen Mongo directamente).",
+		"activities": [
+			{
+				"name": "ForEach_coleccion",
+				"type": "ForEach",
+				"dependsOn": [],
+				"userProperties": [],
+				"typeProperties": {
+					"items": {
+						"value": "@pipeline().parameters.colecciones",
+						"type": "Expression"
+					},
+					"isSequential": false,
+					"activities": [
+						{
+							"name": "copy_mongo_a_raw",
+							"type": "Copy",
+							"dependsOn": [],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 1,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"source": {
+									"type": "MongoDbAtlasSource",
+									"batchSize": 100
+								},
+								"sink": {
+									"type": "JsonSink",
+									"storeSettings": {
+										"type": "AzureBlobStorageWriteSettings"
+									},
+									"formatSettings": {
+										"type": "JsonWriteSettings",
+										"filePattern": "setOfObjects"
+									}
+								},
+								"enableStaging": false
+							},
+							"inputs": [
+								{
+									"referenceName": "ds_mongo_coleccion",
+									"type": "DatasetReference",
+									"parameters": {
+										"coleccion": {
+											"value": "@item()",
+											"type": "Expression"
+										}
+									}
+								}
+							],
+							"outputs": [
+								{
+									"referenceName": "ds_blob_json",
+									"type": "DatasetReference",
+									"parameters": {
+										"contenedor": "raw",
+										"carpeta": "mongo",
+										"archivo": {
+											"value": "@concat(item(),'.json')",
+											"type": "Expression"
+										}
+									}
+								}
+							]
+						}
+					]
+				}
+			}
+		],
+		"parameters": {
+			"colecciones": {
+				"type": "array",
+				"defaultValue": [
+					"garage",
+					"pool",
+					"bsmt",
+					"misc"
+				]
+			}
+		},
+		"annotations": []
+	}
+}

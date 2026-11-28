@@ -1,0 +1,25 @@
+{
+	"name": "ds_neon_tabla",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_neon_amesdb",
+			"type": "LinkedServiceReference"
+		},
+		"parameters": {
+			"tabla": {
+				"type": "string",
+				"defaultValue": "amesdbtemp"
+			}
+		},
+		"annotations": [],
+		"type": "AzurePostgreSqlTable",
+		"schema": [],
+		"typeProperties": {
+			"schema": "public",
+			"table": {
+				"value": "@dataset().tabla",
+				"type": "Expression"
+			}
+		}
+	}
+}

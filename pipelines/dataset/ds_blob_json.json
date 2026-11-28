@@ -1,0 +1,43 @@
+{
+	"name": "ds_blob_json",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_blob_ames1",
+			"type": "LinkedServiceReference"
+		},
+		"parameters": {
+			"contenedor": {
+				"type": "string",
+				"defaultValue": "raw"
+			},
+			"carpeta": {
+				"type": "string",
+				"defaultValue": "mongo"
+			},
+			"archivo": {
+				"type": "string",
+				"defaultValue": "garage.json"
+			}
+		},
+		"annotations": [],
+		"type": "Json",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobStorageLocation",
+				"fileName": {
+					"value": "@dataset().archivo",
+					"type": "Expression"
+				},
+				"folderPath": {
+					"value": "@dataset().carpeta",
+					"type": "Expression"
+				},
+				"container": {
+					"value": "@dataset().contenedor",
+					"type": "Expression"
+				}
+			}
+		},
+		"schema": {}
+	}
+}
