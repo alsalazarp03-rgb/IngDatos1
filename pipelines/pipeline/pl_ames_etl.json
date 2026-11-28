@@ -1,0 +1,131 @@
+{
+	"name": "pl_ames_etl",
+	"properties": {
+		"description": "Pipeline maestro del proyecto Ames: 1) copia el CSV de GitHub a raw/ames, 2) copia las colecciones de MongoDB Atlas a raw/mongo, 3) ejecuta el Data Flow de integración que lee Neon directamente y escribe out/salida/salida.csv.",
+		"activities": [
+			{
+				"name": "run_ingesta_csv",
+				"type": "ExecutePipeline",
+				"dependsOn": [],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"pipeline": {
+						"referenceName": "pl_ingesta_csv_raw",
+						"type": "PipelineReference"
+					},
+					"waitOnCompletion": true
+				}
+			},
+			{
+				"name": "run_copia_mongo",
+				"type": "ExecutePipeline",
+				"dependsOn": [],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"pipeline": {
+						"referenceName": "pl_copia_mongo_raw",
+						"type": "PipelineReference"
+					},
+					"waitOnCompletion": true
+				}
+			},
+			{
+				"name": "df_integracion_salida",
+				"type": "ExecuteDataFlow",
+				"dependsOn": [
+					{
+						"activity": "run_ingesta_csv",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					},
+					{
+						"activity": "run_copia_mongo",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"dataflow": {
+						"referenceName": "df_ames_integracion",
+						"type": "DataFlowReference",
+						"datasetParameters": {
+							"srcAmesCsv": {
+								"contenedor": "raw",
+								"carpeta": "ames",
+								"archivo": "AmesProperty.csv",
+								"delimitador": ";"
+							},
+							"srcAmesDb": {
+								"tabla": "amesdbtemp"
+							},
+							"srcSale": {
+								"tabla": "saleproperty"
+							},
+							"srcFloor": {
+								"tabla": "floordetail"
+							},
+							"srcTypeQuality": {
+								"tabla": "typequality"
+							},
+							"srcMsZoning": {
+								"tabla": "mszoning"
+							},
+							"srcGarage": {
+								"contenedor": "raw",
+								"carpeta": "mongo",
+								"archivo": "garage.csv",
+								"delimitador": ","
+							},
+							"srcPool": {
+								"contenedor": "raw",
+								"carpeta": "mongo",
+								"archivo": "pool.csv",
+								"delimitador": ","
+							},
+							"srcBsmt": {
+								"contenedor": "raw",
+								"carpeta": "mongo",
+								"archivo": "bsmt.csv",
+								"delimitador": ","
+							},
+							"srcMisc": {
+								"contenedor": "raw",
+								"carpeta": "mongo",
+								"archivo": "misc.csv",
+								"delimitador": ","
+							},
+							"sinkSalida": {
+								"contenedor": "out",
+								"carpeta": "salida",
+								"archivo": "salida.csv",
+								"delimitador": ","
+							}
+						}
+					},
+					"compute": {
+						"coreCount": 8,
+						"computeType": "General"
+					},
+					"traceLevel": "Fine"
+				}
+			}
+		],
+		"annotations": []
+	}
+}
