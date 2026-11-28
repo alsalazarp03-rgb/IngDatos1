@@ -1,0 +1,56 @@
+{
+	"name": "ds_blob_csv",
+	"properties": {
+		"description": "CSV genérico en ames1 (contenedor/carpeta/archivo/delimitador parametrizados).",
+		"linkedServiceName": {
+			"referenceName": "ls_blob_ames1",
+			"type": "LinkedServiceReference"
+		},
+		"parameters": {
+			"contenedor": {
+				"type": "string",
+				"defaultValue": "raw"
+			},
+			"carpeta": {
+				"type": "string",
+				"defaultValue": "mongo"
+			},
+			"archivo": {
+				"type": "string",
+				"defaultValue": "garage.csv"
+			},
+			"delimitador": {
+				"type": "string",
+				"defaultValue": ","
+			}
+		},
+		"annotations": [],
+		"type": "DelimitedText",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobStorageLocation",
+				"fileName": {
+					"value": "@dataset().archivo",
+					"type": "Expression"
+				},
+				"folderPath": {
+					"value": "@dataset().carpeta",
+					"type": "Expression"
+				},
+				"container": {
+					"value": "@dataset().contenedor",
+					"type": "Expression"
+				}
+			},
+			"columnDelimiter": {
+				"value": "@dataset().delimitador",
+				"type": "Expression"
+			},
+			"encodingName": "UTF-8",
+			"escapeChar": "\\",
+			"firstRowAsHeader": true,
+			"quoteChar": "\""
+		},
+		"schema": []
+	}
+}

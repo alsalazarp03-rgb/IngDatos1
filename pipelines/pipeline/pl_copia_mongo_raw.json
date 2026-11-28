@@ -1,7 +1,7 @@
 {
 	"name": "pl_copia_mongo_raw",
 	"properties": {
-		"description": "Extrae las colecciones garage, pool, bsmt y misc de MongoDB Atlas y las deja como JSON en raw/mongo (los Data Flows no leen Mongo directamente).",
+		"description": "Extrae garage, pool, bsmt y misc de MongoDB Atlas y las deja como CSV en raw/mongo con columnas mapeadas explícitamente (los Data Flows no leen Mongo directamente).",
 		"activities": [
 			{
 				"name": "ForEach_coleccion",
@@ -33,16 +33,21 @@
 									"batchSize": 100
 								},
 								"sink": {
-									"type": "JsonSink",
+									"type": "DelimitedTextSink",
 									"storeSettings": {
 										"type": "AzureBlobStorageWriteSettings"
 									},
 									"formatSettings": {
-										"type": "JsonWriteSettings",
-										"filePattern": "setOfObjects"
+										"type": "DelimitedTextWriteSettings",
+										"quoteAllText": true,
+										"fileExtension": ".csv"
 									}
 								},
-								"enableStaging": false
+								"enableStaging": false,
+								"translator": {
+									"value": "@item().mapping",
+									"type": "Expression"
+								}
 							},
 							"inputs": [
 								{
@@ -50,7 +55,7 @@
 									"type": "DatasetReference",
 									"parameters": {
 										"coleccion": {
-											"value": "@item()",
+											"value": "@item().coleccion",
 											"type": "Expression"
 										}
 									}
@@ -58,15 +63,16 @@
 							],
 							"outputs": [
 								{
-									"referenceName": "ds_blob_json",
+									"referenceName": "ds_blob_csv",
 									"type": "DatasetReference",
 									"parameters": {
 										"contenedor": "raw",
 										"carpeta": "mongo",
 										"archivo": {
-											"value": "@concat(item(),'.json')",
+											"value": "@concat(item().coleccion,'.csv')",
 											"type": "Expression"
-										}
+										},
+										"delimitador": ","
 									}
 								}
 							]
@@ -79,10 +85,250 @@
 			"colecciones": {
 				"type": "array",
 				"defaultValue": [
-					"garage",
-					"pool",
-					"bsmt",
-					"misc"
+					{
+						"coleccion": "garage",
+						"mapping": {
+							"type": "TabularTranslator",
+							"mappings": [
+								{
+									"source": {
+										"path": "$['PID']['$numberLong']"
+									},
+									"sink": {
+										"name": "PID"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Garage Type']"
+									},
+									"sink": {
+										"name": "garage_type"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Garage Yr Blt']['$numberLong']"
+									},
+									"sink": {
+										"name": "garage_yr_blt"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Garage Finish']"
+									},
+									"sink": {
+										"name": "garage_finish"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Garage Cars']['$numberLong']"
+									},
+									"sink": {
+										"name": "garage_cars"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Garage Area']['$numberLong']"
+									},
+									"sink": {
+										"name": "garage_area"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Garage Qual']"
+									},
+									"sink": {
+										"name": "garage_qual"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Garage Cond']"
+									},
+									"sink": {
+										"name": "garage_cond"
+									}
+								}
+							],
+							"collectionReference": ""
+						}
+					},
+					{
+						"coleccion": "pool",
+						"mapping": {
+							"type": "TabularTranslator",
+							"mappings": [
+								{
+									"source": {
+										"path": "$['PID']['$numberLong']"
+									},
+									"sink": {
+										"name": "PID"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Pool Area']['$numberLong']"
+									},
+									"sink": {
+										"name": "pool_area"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Pool QC']"
+									},
+									"sink": {
+										"name": "pool_QC"
+									}
+								}
+							],
+							"collectionReference": ""
+						}
+					},
+					{
+						"coleccion": "bsmt",
+						"mapping": {
+							"type": "TabularTranslator",
+							"mappings": [
+								{
+									"source": {
+										"path": "$['PID']['$numberLong']"
+									},
+									"sink": {
+										"name": "PID"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Bsmt Qual']"
+									},
+									"sink": {
+										"name": "bsmt_qual"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Bsmt Cond']"
+									},
+									"sink": {
+										"name": "bsmt_cond"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Bsmt Exposure']"
+									},
+									"sink": {
+										"name": "bsmt_exposure"
+									}
+								},
+								{
+									"source": {
+										"path": "$['BsmtFin Type 1']"
+									},
+									"sink": {
+										"name": "bsmt_fin_type_1"
+									}
+								},
+								{
+									"source": {
+										"path": "$['BsmtFin SF 1']['$numberLong']"
+									},
+									"sink": {
+										"name": "bsmt_fin_sf_1"
+									}
+								},
+								{
+									"source": {
+										"path": "$['BsmtFin Type 2']"
+									},
+									"sink": {
+										"name": "bsmt_fin_type_2"
+									}
+								},
+								{
+									"source": {
+										"path": "$['BsmtFin SF 2']['$numberLong']"
+									},
+									"sink": {
+										"name": "bsmt_fin_sf_2"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Bsmt Unf SF']['$numberLong']"
+									},
+									"sink": {
+										"name": "bsmt_unf_sf"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Total Bsmt SF']['$numberLong']"
+									},
+									"sink": {
+										"name": "total_bsmt_sf"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Bsmt Full Bath']['$numberLong']"
+									},
+									"sink": {
+										"name": "bsmt_full_bath"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Bsmt Half Bath']['$numberLong']"
+									},
+									"sink": {
+										"name": "bsmt_half_bath"
+									}
+								}
+							],
+							"collectionReference": ""
+						}
+					},
+					{
+						"coleccion": "misc",
+						"mapping": {
+							"type": "TabularTranslator",
+							"mappings": [
+								{
+									"source": {
+										"path": "$['PID']['$numberLong']"
+									},
+									"sink": {
+										"name": "PID"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Misc Feature']"
+									},
+									"sink": {
+										"name": "misc_feature"
+									}
+								},
+								{
+									"source": {
+										"path": "$['Misc Val']['$numberLong']"
+									},
+									"sink": {
+										"name": "misc_val"
+									}
+								}
+							],
+							"collectionReference": ""
+						}
+					}
 				]
 			}
 		},
