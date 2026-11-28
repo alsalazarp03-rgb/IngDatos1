@@ -6,7 +6,7 @@
 - **Proyecto:** Integración ETL del conjunto de datos Ames Housing en Azure Data Factory (`salida.csv`)
 - **Integrantes del equipo:** Jose Moncayo, Jorge Baena, Alex Salazar, Angel Nodarse, David Gomez
 - **Fecha de entrega:** `[Completar]`
-- **Repositorio:** `[Enlace al repositorio]`
+- **Repositorio:** https://github.com/davidgom1122/IngDatos1
 
 ---
 
@@ -158,7 +158,54 @@ Se verificó mediante `LEFT JOIN` que las cuatro llaves foráneas hacia `typequa
 
 ## 4. Diseño de la integración
 
-> `[Pendiente completar por P1]`
+**Universo de propiedades.** La lista base de `PID` la define `AmesProperty.csv`: 2.930 propiedades, sin vacíos ni duplicados (§3.1). El Data Flow parte de esa lista y todas las uniones son *left outer* sobre `PID`, de modo que ninguna fuente puede quitar propiedades ni agregar propiedades que no estén en el CSV.
+
+**Flujo de integración.**
+
+```mermaid
+flowchart LR
+    CSV["AmesProperty.csv<br/>2.930 PID"] --> J1(["jDb"])
+    DB["amesdbtemp<br/>2.930 filas"] --> J1
+    J1 --> J2(["jSale"])
+    SALE["saleproperty<br/>2.930 filas"] --> J2
+    J2 --> J3(["jFloor"])
+    FLOOR["floordetail<br/>4.182 filas"] --> AGG["aggFloor<br/>sum por pid: 2.930"] --> J3
+    J3 --> J4(["jGarage"])
+    GAR["garage<br/>2.773 docs"] --> J4
+    J4 --> J5(["jBsmt"])
+    BSMT["bsmt<br/>2.851 docs"] --> J5
+    J5 --> J6(["jPool"])
+    POOL["pool<br/>13 docs"] --> J6
+    J6 --> J7(["jMisc"])
+    MISC["misc<br/>106 docs"] --> J7
+    J7 --> NUL["drvNulosMongo<br/>NA / 0"] --> OUT["salida.csv<br/>2.930 × 81"]
+```
+
+| Paso | Entrada izquierda | Entrada derecha | Preparación previa | Tipo de unión | Llave | Filas antes → después | Justificación |
+|---|---|---|---|---|---|---|---|
+| `jDb` | CSV (2.930) | `amesdbtemp` (2.930 filas, 2.930 `pid`) | Códigos de calidad y zonificación por caché, `Central Air` a `Y`/`N`, `Gr Liv Area` | Left outer | `PID = pid_db` | 2.930 → 2.930 | Relación `1:1`; los 2.930 `PID` del CSV tienen registro |
+| `jSale` | `jDb` | `saleproperty` (2.930 filas, 2.930 `pid`) | `month()` y `year()` de `Sale Date`; `trim()` en textos | Left outer | `PID = pid_sale` | 2.930 → 2.930 | Relación `1:1` |
+| `jFloor` | `jSale` | `aggFloor` (4.182 filas agregadas a 2.930) | `sum()` por `pid` antes de unir | Left outer | `PID = pid_floor` | 2.930 → 2.930 | La relación `1:N` se resuelve con la agregación; sin ella se duplicarían 1.252 propiedades |
+| `jGarage` | `jFloor` | `garage` (2.773 documentos, 2.773 `PID` únicos) | Copia a `raw/mongo/garage.csv` | Left outer | `PID = pid_garage` | 2.930 → 2.930 | 157 propiedades sin garaje se conservan |
+| `jBsmt` | `jGarage` | `bsmt` (2.851 documentos, 2.851 `PID` únicos) | Copia a `raw/mongo/bsmt.csv` | Left outer | `PID = pid_bsmt` | 2.930 → 2.930 | 79 propiedades sin sótano se conservan |
+| `jPool` | `jBsmt` | `pool` (13 documentos, 13 `PID` únicos) | Copia a `raw/mongo/pool.csv` | Left outer | `PID = pid_pool` | 2.930 → 2.930 | 2.917 propiedades sin piscina se conservan |
+| `jMisc` | `jPool` | `misc` (106 documentos, 106 `PID` únicos) | Copia a `raw/mongo/misc.csv` | Left outer | `PID = pid_misc` | 2.930 → 2.930 | 2.824 propiedades sin elementos misceláneos se conservan |
+
+Las filas de cada paso se tomaron del diagnóstico de cada transformación en el monitoreo de ADF ("Rows calculated") en la ejecución del 28/11/2026; en las cuatro colecciones no hay documentos con `PID` que no esté en el CSV. Antes de cada unión, un `select` renombra la llave de la fuente derecha (`pid_db`, `pid_sale`, `pid_floor`, `pid_garage`, …) para que la salida no tenga dos columnas `PID`.
+
+**Propiedades sin registro en MongoDB.** La unión *left outer* las conserva con nulos en los campos de la colección; después de la última unión, `drvNulosMongo` reemplaza esos nulos por `NA` en los campos cualitativos y por `0` en los numéricos (§5.6). `iifNull` solo actúa sobre nulos, así que un `0` que ya venía en la fuente se conserva.
+
+**Ninguna unión multiplica propiedades.** Cada fuente derecha tiene como máximo un registro por `PID`: `amesdbtemp` y `saleproperty` por su llave primaria, `aggFloor` por la agregación y las colecciones de MongoDB porque sus `PID` son únicos (2.773/2.773, 2.851/2.851, 13/13 y 106/106). En la ejecución, cada una de las siete uniones calculó 2.930 filas, `sinkSalida` escribió 2.930 (Figura 23) y el notebook de validación encontró 0 `PID` duplicados.
+
+**Ninguna unión elimina propiedades.** Todas las uniones son *left outer* desde el CSV, y el notebook confirma 0 `PID` faltantes y 0 adicionales frente al CSV base.
+
+![Figura 8. Data Flow df_ames_integracion con fuentes, cachés, agregación y uniones](ss_adf/02_dataflow_general.png)
+
+*Figura 8. Data Flow `df_ames_integracion`: la fila superior es el flujo principal desde el CSV hasta `sinkSalida`; las filas inferiores son las demás fuentes y sus preparaciones (28/11/2026).*
+
+![Figura 9. Configuración de las uniones jDb y jFloor](ss_adf/08_joins_left_outer.png)
+
+*Figura 9. Uniones `jDb` (CSV con `amesdbtemp`) y `jFloor` (con `aggFloor`): tipo Left outer y condición sobre `PID`. Las otras cinco uniones usan la misma configuración (28/11/2026).*
 
 ---
 
@@ -166,15 +213,72 @@ Se verificó mediante `LEFT JOIN` que las cuatro llaves foráneas hacia `typequa
 
 ### 5.1 Área habitable
 
-> `[Regla definida: Gr Liv Area = 1st Flr SF + 2nd Flr SF + Low Qual Fin SF desde amesdbtemp (0 nulos verificados en Figura 5). Pendiente evidencia de expresión y comprobación por fila en ADF.]`
+`Gr Liv Area` se calcula en la transformación `drvAmesDb` a partir de las tres áreas de piso de `amesdbtemp` (`"1st Flr SF"`, `"2nd Flr SF"` y `"Low Qual Fin SF"`, las tres de tipo `bigint`):
+
+```text
+gr_liv_area = iifNull({1st Flr SF}, 0) + iifNull({2nd Flr SF}, 0) + iifNull({Low Qual Fin SF}, 0)
+```
+
+Por ser columnas `bigint` no pueden contener valores no numéricos, y la exploración encontró 0 nulos en las tres (Figura 5); `iifNull(…, 0)` queda como protección para que un nulo futuro no anule la suma completa.
+
+![Figura 10. Expresión de gr_liv_area en drvAmesDb](ss_adf/04_gr_liv_area.png)
+
+*Figura 10. Expresión de `gr_liv_area` en el generador de expresiones de `drvAmesDb` (28/11/2026).*
+
+**Comprobación por fila.** Se recalculó la suma para cada `PID` con los valores de `amesdbtemp` y se comparó con `out/salida.csv`: **0 discrepancias** en 2.930 filas. El notebook de validación también verifica en cada fila de la salida que `1st_flr_sf + 2nd_flr_sf + low_qual_fin_sf = gr_liv_area` y reporta 0 filas con diferencia. Los tres términos importan: 1.252 propiedades tienen segundo piso y 40 tienen área de baja calidad.
+
+| `PID` | `1st Flr SF` | `2nd Flr SF` | `Low Qual Fin SF` | `gr_liv_area` en la salida |
+|---|---:|---:|---:|---:|
+| `526351010` | 1.329 | 0 | 0 | 1.329 |
+| `527105010` | 928 | 701 | 0 | 1.629 |
+| `903484080` | 866 | 504 | 114 | 1.484 |
 
 ### 5.2 Habitaciones y baños
 
-Se agrega `public.floordetail` por `pid` sumando `bedrooms`, `"Full Bath"` y `"Half Bath"` antes de unirlo con la tabla base, reduciendo de **4.182** filas a **2.930** filas únicas por propiedad (verificado en las Figuras 1, 2, 3 y 4). `[Pendiente captura del Aggregate en ADF Data Flow y validación contra salida.csv.]`
+Se agrega `public.floordetail` por `pid` sumando `bedrooms`, `"Full Bath"` y `"Half Bath"` antes de unirlo con la tabla base, reduciendo de **4.182** filas a **2.930** filas únicas por propiedad (verificado en las Figuras 1, 2, 3 y 4).
+
+En ADF la agregación es la transformación `aggFloor`, que se ejecuta inmediatamente después de leer `floordetail` y antes de la unión `jFloor`. Agrupa por `pid` (renombrado `pid_floor`) y suma los tres campos, reemplazando posibles nulos por 0 antes de sumar:
+
+```text
+bedroom   = sum(iifNull(bedrooms, toLong(0)))
+full_bath = sum(iifNull({Full Bath}, toLong(0)))
+half_bath = sum(iifNull({Half Bath}, toLong(0)))
+```
+
+![Figura 11. Configuración de aggFloor: agrupación por pid y sumas](ss_adf/07_floordetail_aggregate.png)
+
+*Figura 11. `aggFloor`: agrupación por `pid` (arriba) y expresiones de agregación (abajo) (28/11/2026).*
+
+En la ejecución del pipeline, `aggFloor` produjo **2.930 filas**, una por propiedad, a partir de las 4.182 de `floordetail` (Figura 12).
+
+![Figura 12. Diagnóstico de aggFloor en el monitoreo: 2.930 filas](ss_adf/14_aggfloor_filas_monitoreo.png)
+
+*Figura 12. Diagnóstico de `aggFloor` en la ejecución del 28/11/2026: 2.930 filas calculadas.*
+
+**Comparación con la fuente.** Se sumaron los registros de `floordetail` por `PID` y se compararon con `out/salida.csv`: **0 discrepancias** en `bedroom`, `full_bath` y `half_bath` para los 2.930 `PID`. Los tres `PID` de muestra de las Figuras 3 y 4 quedan en la salida con los mismos valores agregados: `526351010` → `(3, 1, 1)`, `527105010` → `(3, 2, 1)` y `527163010` → `(3, 2, 1)`. El notebook reporta `Agregación de FloorDetail por PID` sin diferencias.
 
 ### 5.3 Fecha de venta
 
-> `[Regla definida: extraer mes (Mo Sold) y año (Yr Sold) desde "Sale Date" (timestamp) en public.saleproperty. Pendiente evidencia de expresión en ADF y comprobación por PID.]`
+`Sale Date` es de tipo `timestamp without time zone` en `saleproperty`, sin nulos y con ventas entre 2006 y 2010. La transformación `drvSale` extrae el mes y el año con funciones de fecha y, en la misma transformación, limpia los espacios de `Sale Type` y `Sale Condition` (el valor `'WD '` de la Figura 6 queda como `WD`):
+
+```text
+mo_sold        = month({Sale Date})
+yr_sold        = year({Sale Date})
+sale_type      = trim({Sale Type})
+sale_condition = trim({Sale Condition})
+```
+
+![Figura 13. Expresiones de drvSale](ss_adf/06_mo_yr_sold_drvSale.png)
+
+*Figura 13. Expresiones de `drvSale` para mes y año de venta y limpieza de espacios (28/11/2026).*
+
+**Comprobación contra la fuente.** Se extrajeron mes y año de `"Sale Date"` para cada registro de `saleproperty` y se compararon con `out/salida.csv`: **0 discrepancias** en 2.930 `PID`. El notebook reporta `Mes y año derivados de Sale Date` con 0 diferencias.
+
+| `PID` | `Sale Date` en Neon | `mo_sold` | `yr_sold` |
+|---|---|---:|---:|
+| `526301100` | 2010-05-23 00:00:00 | 5 | 2010 |
+| `527105010` | 2010-03-16 00:00:00 | 3 | 2010 |
+| `907194160` | 2009-04-25 00:00:00 | 4 | 2009 |
 
 ### 5.4 Fecha de remodelación
 
@@ -184,7 +288,11 @@ Se agrega `public.floordetail` por `pid` sumando `bedrooms`, `"Full Bath"` y `"H
 year_remod_add = iifNull({Year Remod/Add}, {Year Built})
 ```
 
-(`pipelines/dataflow/df_ames_integracion.json`, línea 308.)
+(`pipelines/dataflow/df_ames_integracion.json`, línea 308; Figura 14.)
+
+![Figura 14. Expresiones de drvAmesCsv: Year Remod/Add, Lot Frontage y códigos opcionales](ss_adf/03_year_remod_drvAmesCsv.png)
+
+*Figura 14. `drvAmesCsv`: sustitución de `Year Remod/Add` por `Year Built`, `Lot Frontage` vacío a 0 y conversiones opcionales a códigos (28/11/2026).*
 
 | Situación | Filas | Resultado en `salida.csv` |
 |---|---:|---|
@@ -209,7 +317,11 @@ MS_zoning     = cacheMsZoning#lookup({MS Zoning}).code
 central_air   = iif({Central Air}, 'Y', 'N')
 ```
 
-(`pipelines/dataflow/df_ames_integracion.json`, líneas 336–341.)
+(`pipelines/dataflow/df_ames_integracion.json`, líneas 336–341; Figura 15.)
+
+![Figura 15. Lookups de calidad y zonificación en drvAmesDb](ss_adf/05_calidad_drvAmesDb.png)
+
+*Figura 15. `drvAmesDb`: traducción de calidades con `cacheTypeQuality`, de zonificación con `cacheMsZoning` y conversión de `Central Air` (28/11/2026).*
 
 | Catálogo | Filas | Llave de unión | Campo de salida |
 |---|---:|---|---|
@@ -232,7 +344,7 @@ La integridad referencial ya se había verificado en Neon (Figura 7): **0** regi
 
 ### 5.6 Datos ausentes de MongoDB
 
-> `[Pendiente completar por P4]`
+> `[Pendiente completar por P4. Evidencia de ADF disponible: Figura 20 (drvNulosMongo) y Figura 19 (documentos copiados por colección).]`
 
 ### 5.7 Transformaciones opcionales
 
@@ -315,13 +427,112 @@ Cobertura: **28/28**, 0 valores sin mapear.
 
 ## 6. Implementación en Azure Data Factory
 
-> `[Pendiente completar por P1]`
+La implementación usa la factoría `adf-ames-icesi` y la cuenta de almacenamiento `ames1` (contenedores `raw` y `out`), ambas en la región North Central US. La factoría está conectada a este repositorio (rama `main`, carpeta `pipelines/`), así que los JSON de linked services, datasets, pipelines y Data Flow que se describen aquí están versionados en [`pipelines/`](pipelines/).
+
+### 6.1 Linked services y datasets
+
+| Linked service | Tipo | Uso |
+|---|---|---|
+| `ls_http_github` | HTTP | Lee `sources/AmesProperty.csv` desde este repositorio |
+| `ls_blob_ames1` | Azure Blob Storage | Zona de aterrizaje `raw` y salida `out` |
+| `ls_neon_amesdb` | Azure Database for PostgreSQL (v1.0) | Base `amesDB` en Neon, con SSL y endpoint directo (sin *pooler*) |
+| `ls_mongo_atlas` | MongoDB Atlas | Base `test` con las colecciones `garage`, `pool`, `bsmt` y `misc` |
+
+Las contraseñas quedan cifradas dentro de ADF (`encryptedCredential`): los JSON del repositorio conservan el servidor y el usuario (o el nombre de la cuenta de almacenamiento), pero ninguna contraseña (Figura 17).
+
+| Dataset | Tipo | Ubicación | Parámetros |
+|---|---|---|---|
+| `ds_http_ames_csv` | Binary sobre HTTP | `sources/AmesProperty.csv` | — |
+| `ds_blob_raw_ames_csv` | Binary sobre Blob | `raw/ames/AmesProperty.csv` | — |
+| `ds_neon_tabla` | Tabla de PostgreSQL | `public.<tabla>` | `tabla` |
+| `ds_mongo_coleccion` | Colección de MongoDB Atlas | `<coleccion>` | `coleccion` |
+| `ds_blob_csv` | Texto delimitado sobre Blob | `<contenedor>/<carpeta>/<archivo>` | `contenedor`, `carpeta`, `archivo`, `delimitador` |
+
+Los datasets parametrizados evitan crear uno por tabla o por archivo: `ds_neon_tabla` se reutiliza para las cinco tablas de Neon y `ds_blob_csv` para el CSV base, las cuatro copias de MongoDB y la salida. `ds_blob_json` quedó de una primera versión que exportaba MongoDB a JSON y ningún pipeline lo usa.
+
+### 6.2 Pipelines y dependencias
+
+| Pipeline | Actividades | Qué hace |
+|---|---|---|
+| `pl_ingesta_csv_raw` | Copy `copy_csv_github_a_raw` | Copia binaria de `AmesProperty.csv` desde GitHub a `raw/ames/` |
+| `pl_copia_mongo_raw` | ForEach `ForEach_coleccion` con Copy `copy_mongo_a_raw` | Copia cada colección de MongoDB a `raw/mongo/<coleccion>.csv` con un mapeo explícito de campos por colección (parámetro `colecciones`) |
+| `pl_ames_etl` | 2 Execute Pipeline y 1 Execute Data Flow | Pipeline maestro: ejecuta las dos ingestas en paralelo y solo cuando ambas terminan en *Succeeded* lanza `df_ames_integracion` |
+
+![Figura 16. Pipeline maestro pl_ames_etl](ss_adf/01_pipeline_maestro.png)
+
+*Figura 16. Pipeline maestro `pl_ames_etl`: las dos ingestas en paralelo y el Data Flow con dependencia de éxito de ambas (28/11/2026).*
+
+![Figura 17. Linked services de la factoría](ss_adf/11_linked_services.png)
+
+*Figura 17. Los cuatro linked services, sin parámetros sensibles visibles (28/11/2026).*
+
+**MongoDB pasa primero por `raw`.** Mapping Data Flows no puede leer MongoDB Atlas directamente, así que `pl_copia_mongo_raw` copia cada colección a un CSV en `raw/mongo/` y el Data Flow lee esos archivos. El conector devuelve los enteros largos en formato Extended JSON (`{"$numberLong": "…"}`), por lo que el mapeo de la copia lee `$['PID']['$numberLong']` y lo mismo en los campos numéricos. Cada copia leyó y escribió el mismo número de documentos que tiene su colección (Figuras 18 y 19).
+
+![Figura 18. Ejecución de pl_copia_mongo_raw](ss_adf/15_monitoreo_copia_mongo.png)
+
+*Figura 18. Ejecución de `pl_copia_mongo_raw`: el ForEach y sus cuatro copias terminaron en Succeeded (28/11/2026).*
+
+![Figura 19. Filas leídas y escritas por colección de MongoDB](ss_adf/16_filas_copiadas_mongo.png)
+
+*Figura 19. Filas leídas y escritas en cada copia: `garage` 2.773, `pool` 13, `bsmt` 2.851 y `misc` 106 (28/11/2026).*
+
+### 6.3 Data Flow `df_ames_integracion`
+
+El Data Flow (Figura 8) tiene diez fuentes: el CSV base en `raw/ames/` (separador `;`), cinco tablas de Neon (`amesdbtemp`, `saleproperty`, `floordetail`, `typequality` y `mszoning`) y los cuatro CSV de MongoDB en `raw/mongo/`. Sus transformaciones principales son:
+
+| Transformación | Tipo | Función |
+|---|---|---|
+| `drvAmesCsv` | Derived column | `lot_frontage` vacío a 0, `year_remod_add` (§5.4) y códigos opcionales (§5.7) |
+| `drvAmesDb` | Derived column | Códigos de calidad y zonificación (§5.5), `central_air`, `gr_liv_area` (§5.1) y faltantes de Neon: `Mas Vnr Type` y `electrical` a `'NA'`, `Mas Vnr Area` a 0 |
+| `drvSale` | Derived column | Mes y año de venta, `trim()` de textos (§5.3) |
+| `aggFloor` | Aggregate | Suma por `pid` de FloorDetail (§5.2) |
+| `cacheTypeQuality`, `cacheMsZoning` | Sink en caché | Catálogos de 5 y 8 filas para los *lookups* |
+| `jDb` … `jMisc` | Join | Siete uniones *left outer* sobre `PID` (§4) |
+| `drvNulosMongo` | Derived column | Nulos de MongoDB a `NA` o 0 (Figura 20, §5.6) |
+| `selSalida` | Select | Los 81 campos en el orden del enunciado y en `snake_case` |
+| `sinkSalida` | Sink | Escribe `salida.csv` (Figura 21) |
+
+![Figura 20. Tratamiento de nulos de MongoDB en drvNulosMongo](ss_adf/09_nulos_mongo_NA_0.png)
+
+*Figura 20. `drvNulosMongo`: campos cualitativos a `'NA'` (izquierda) y numéricos a 0 (derecha) (28/11/2026).*
+
+**Configuración del sink.** `sinkSalida` escribe con `ds_blob_csv` en `out/salida/salida.csv`, con la opción *Output to single file* y limpiando la carpeta antes de escribir. Para generar un único archivo, el sink usa una sola partición; ADF advierte que esto alarga la ejecución, pero con 2.930 filas el sink tardó 11 segundos. El archivo del repositorio, `out/salida.csv`, es la copia descargada de esa ubicación.
+
+![Figura 21. Configuración de sinkSalida](ss_adf/10_sink_salida.png)
+
+*Figura 21. Pestaña Settings de `sinkSalida`: archivo único `salida.csv` y limpieza de la carpeta (28/11/2026).*
+
+### 6.4 Ejecución y monitoreo
+
+La ejecución de referencia es la del 28/11/2026 a las 10:49 (hora de Bogotá), lanzada con *Trigger now* sobre la versión publicada (Pipeline run ID `4464789c-231e-401c-97c3-ead92123d28e`). Duró 4 min 11 s en total: 21 s la copia del CSV, 30 s la copia de MongoDB y 3 min 32 s el Data Flow, de los cuales 2 min 16 s fueron el arranque del clúster.
+
+![Figura 22. Monitoreo de la ejecución de pl_ames_etl](ss_adf/12_monitoreo_pipeline.png)
+
+*Figura 22. Ejecución de `pl_ames_etl`: las tres actividades terminaron en Succeeded (28/11/2026).*
+
+![Figura 23. Filas escritas por los sinks del Data Flow](ss_adf/13_monitoreo_dataflow_sinks.png)
+
+*Figura 23. Resultado del Data Flow: `sinkSalida` escribió 2.930 filas y los cachés cargaron 5 y 8 filas (28/11/2026).*
+
+**Reproducción.** Para volver a generar la salida: en ADF, abrir `pl_ames_etl`, elegir *Add trigger → Trigger now*, esperar a que termine (unos 4 minutos), descargar `out/salida/salida.csv` de la cuenta `ames1`, reemplazar `out/salida.csv` en el repositorio y ejecutar el notebook de validación.
+
+### 6.5 Problemas encontrados y decisiones
+
+| Problema | Síntoma | Decisión |
+|---|---|---|
+| Política de regiones de la suscripción de estudiante | `RequestDisallowedByAzure` al crear recursos en East US | Crear el storage y la factoría en North Central US |
+| *Pooler* de Neon (PgBouncer) | Error `26000` de sentencia preparada al leer las tablas | Usar el endpoint directo de Neon en `ls_neon_amesdb` |
+| Data Flow sin origen MongoDB Atlas | No es posible leer las colecciones desde el Data Flow | Copiarlas primero a `raw/mongo/*.csv` con una actividad Copy |
+| Enteros de MongoDB en Extended JSON | `JsonUnsupportedHierarchicalComplexValue` en `PID` | Mapear `$['PID']['$numberLong']` y los demás campos numéricos de la misma forma |
+| Sink CSV de la copia | `QuoteAllText cannot set to false` | Activar `quoteAllText`; el Data Flow lee las comillas sin problema |
+| Parámetro del ForEach desde el pipeline maestro | La lista `colecciones` llega como texto y el ForEach falla | Convertirla con `@json(string(pipeline().parameters.colecciones))` |
+| ADF no distingue mayúsculas en nombres de columna | La validación no encuentra `neighborhood` al redefinirla | Calcular el código en `neighborhood_cod` y renombrarlo en el `select` |
 
 ---
 
 ## 7. Validación de salida.csv
 
-> `[Pendiente completar por P5 tras ejecutar notebooks/validar_salida_ames.ipynb sobre out/salida.csv]`
+> `[Pendiente completar por P5 tras ejecutar notebooks/validar_salida_ames.ipynb sobre out/salida.csv. Resultado de la ejecución del 28/11/2026 resumido en ss_adf/README.md: 28 pruebas aprobadas, 0 errores.]`
 
 ---
 
