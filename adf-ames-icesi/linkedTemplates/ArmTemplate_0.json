@@ -1,0 +1,1484 @@
+{
+	"$schema": "http://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"type": "string",
+			"metadata": "Data Factory name",
+			"defaultValue": "adf-ames-icesi"
+		},
+		"ls_blob_ames1_connectionString": {
+			"type": "secureString",
+			"metadata": "Secure string for 'connectionString' of 'ls_blob_ames1'"
+		},
+		"ls_mongo_atlas_connectionString": {
+			"type": "secureString",
+			"metadata": "Secure string for 'connectionString' of 'ls_mongo_atlas'"
+		},
+		"ls_neon_amesdb_connectionString": {
+			"type": "secureString",
+			"metadata": "Secure string for 'connectionString' of 'ls_neon_amesdb'"
+		},
+		"ls_http_github_properties_typeProperties_url": {
+			"type": "string",
+			"defaultValue": "https://raw.githubusercontent.com/davidgom1122/IngDatos1/main/"
+		},
+		"ls_mongo_atlas_properties_typeProperties_database": {
+			"type": "string",
+			"defaultValue": "test"
+		}
+	},
+	"variables": {
+		"factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+	},
+	"resources": [
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_blob_ames1')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureBlobStorage",
+				"typeProperties": {
+					"connectionString": "[parameters('ls_blob_ames1_connectionString')]"
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_http_github')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "HttpServer",
+				"typeProperties": {
+					"url": "[parameters('ls_http_github_properties_typeProperties_url')]",
+					"enableServerCertificateValidation": true,
+					"authenticationType": "Anonymous"
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_mongo_atlas')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "MongoDbAtlas",
+				"typeProperties": {
+					"connectionString": "[parameters('ls_mongo_atlas_connectionString')]",
+					"database": "[parameters('ls_mongo_atlas_properties_typeProperties_database')]",
+					"driverVersion": "v2"
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_neon_amesdb')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzurePostgreSql",
+				"version": "1.0",
+				"typeProperties": {
+					"connectionString": "[parameters('ls_neon_amesdb_connectionString')]"
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_blob_csv')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"description": "CSV genérico en ames1 (contenedor/carpeta/archivo/delimitador parametrizados).",
+				"linkedServiceName": {
+					"referenceName": "ls_blob_ames1",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"contenedor": {
+						"type": "string",
+						"defaultValue": "raw"
+					},
+					"carpeta": {
+						"type": "string",
+						"defaultValue": "mongo"
+					},
+					"archivo": {
+						"type": "string",
+						"defaultValue": "garage.csv"
+					},
+					"delimitador": {
+						"type": "string",
+						"defaultValue": ","
+					}
+				},
+				"annotations": [],
+				"type": "DelimitedText",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobStorageLocation",
+						"fileName": {
+							"value": "@dataset().archivo",
+							"type": "Expression"
+						},
+						"folderPath": {
+							"value": "@dataset().carpeta",
+							"type": "Expression"
+						},
+						"container": {
+							"value": "@dataset().contenedor",
+							"type": "Expression"
+						}
+					},
+					"columnDelimiter": {
+						"value": "@dataset().delimitador",
+						"type": "Expression"
+					},
+					"encodingName": "UTF-8",
+					"escapeChar": "\\",
+					"firstRowAsHeader": true,
+					"quoteChar": "\""
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_blob_ames1')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_blob_json')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_blob_ames1",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"contenedor": {
+						"type": "string",
+						"defaultValue": "raw"
+					},
+					"carpeta": {
+						"type": "string",
+						"defaultValue": "mongo"
+					},
+					"archivo": {
+						"type": "string",
+						"defaultValue": "garage.json"
+					}
+				},
+				"annotations": [],
+				"type": "Json",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobStorageLocation",
+						"fileName": {
+							"value": "@dataset().archivo",
+							"type": "Expression"
+						},
+						"folderPath": {
+							"value": "@dataset().carpeta",
+							"type": "Expression"
+						},
+						"container": {
+							"value": "@dataset().contenedor",
+							"type": "Expression"
+						}
+					}
+				},
+				"schema": {}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_blob_ames1')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_blob_raw_ames_csv')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_blob_ames1",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobStorageLocation",
+						"fileName": "AmesProperty.csv",
+						"folderPath": "ames",
+						"container": "raw"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_blob_ames1')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_http_ames_csv')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_http_github",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "HttpServerLocation",
+						"relativeUrl": "sources/AmesProperty.csv"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_http_github')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_mongo_coleccion')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_mongo_atlas",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"coleccion": {
+						"type": "string",
+						"defaultValue": "garage"
+					}
+				},
+				"annotations": [],
+				"type": "MongoDbAtlasCollection",
+				"schema": [],
+				"typeProperties": {
+					"collection": {
+						"value": "@dataset().coleccion",
+						"type": "Expression"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_mongo_atlas')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_neon_tabla')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_neon_amesdb",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"tabla": {
+						"type": "string",
+						"defaultValue": "amesdbtemp"
+					}
+				},
+				"annotations": [],
+				"type": "AzurePostgreSqlTable",
+				"schema": [],
+				"typeProperties": {
+					"schema": "public",
+					"table": {
+						"value": "@dataset().tabla",
+						"type": "Expression"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_neon_amesdb')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/pl_copia_mongo_raw')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"description": "Extrae garage, pool, bsmt y misc de MongoDB Atlas y las deja como CSV en raw/mongo con columnas mapeadas explícitamente (los Data Flows no leen Mongo directamente).",
+				"activities": [
+					{
+						"name": "ForEach_coleccion",
+						"type": "ForEach",
+						"dependsOn": [],
+						"userProperties": [],
+						"typeProperties": {
+							"items": {
+								"value": "@json(string(pipeline().parameters.colecciones))",
+								"type": "Expression"
+							},
+							"isSequential": false,
+							"activities": [
+								{
+									"name": "copy_mongo_a_raw",
+									"type": "Copy",
+									"dependsOn": [],
+									"policy": {
+										"timeout": "0.12:00:00",
+										"retry": 1,
+										"retryIntervalInSeconds": 30,
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"source": {
+											"type": "MongoDbAtlasSource",
+											"batchSize": 100
+										},
+										"sink": {
+											"type": "DelimitedTextSink",
+											"storeSettings": {
+												"type": "AzureBlobStorageWriteSettings"
+											},
+											"formatSettings": {
+												"type": "DelimitedTextWriteSettings",
+												"quoteAllText": true,
+												"fileExtension": ".csv"
+											}
+										},
+										"enableStaging": false,
+										"translator": {
+											"value": "@item().mapping",
+											"type": "Expression"
+										}
+									},
+									"inputs": [
+										{
+											"referenceName": "ds_mongo_coleccion",
+											"type": "DatasetReference",
+											"parameters": {
+												"coleccion": {
+													"value": "@item().coleccion",
+													"type": "Expression"
+												}
+											}
+										}
+									],
+									"outputs": [
+										{
+											"referenceName": "ds_blob_csv",
+											"type": "DatasetReference",
+											"parameters": {
+												"contenedor": "raw",
+												"carpeta": "mongo",
+												"archivo": {
+													"value": "@concat(item().coleccion,'.csv')",
+													"type": "Expression"
+												},
+												"delimitador": ","
+											}
+										}
+									]
+								}
+							]
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"parameters": {
+					"colecciones": {
+						"type": "array",
+						"defaultValue": [
+							{
+								"coleccion": "garage",
+								"mapping": {
+									"type": "TabularTranslator",
+									"mappings": [
+										{
+											"source": {
+												"path": "$['PID']['$numberLong']"
+											},
+											"sink": {
+												"name": "PID"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Garage Type']"
+											},
+											"sink": {
+												"name": "garage_type"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Garage Yr Blt']['$numberLong']"
+											},
+											"sink": {
+												"name": "garage_yr_blt"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Garage Finish']"
+											},
+											"sink": {
+												"name": "garage_finish"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Garage Cars']['$numberLong']"
+											},
+											"sink": {
+												"name": "garage_cars"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Garage Area']['$numberLong']"
+											},
+											"sink": {
+												"name": "garage_area"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Garage Qual']"
+											},
+											"sink": {
+												"name": "garage_qual"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Garage Cond']"
+											},
+											"sink": {
+												"name": "garage_cond"
+											}
+										}
+									],
+									"collectionReference": ""
+								}
+							},
+							{
+								"coleccion": "pool",
+								"mapping": {
+									"type": "TabularTranslator",
+									"mappings": [
+										{
+											"source": {
+												"path": "$['PID']['$numberLong']"
+											},
+											"sink": {
+												"name": "PID"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Pool Area']['$numberLong']"
+											},
+											"sink": {
+												"name": "pool_area"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Pool QC']"
+											},
+											"sink": {
+												"name": "pool_QC"
+											}
+										}
+									],
+									"collectionReference": ""
+								}
+							},
+							{
+								"coleccion": "bsmt",
+								"mapping": {
+									"type": "TabularTranslator",
+									"mappings": [
+										{
+											"source": {
+												"path": "$['PID']['$numberLong']"
+											},
+											"sink": {
+												"name": "PID"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Bsmt Qual']"
+											},
+											"sink": {
+												"name": "bsmt_qual"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Bsmt Cond']"
+											},
+											"sink": {
+												"name": "bsmt_cond"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Bsmt Exposure']"
+											},
+											"sink": {
+												"name": "bsmt_exposure"
+											}
+										},
+										{
+											"source": {
+												"path": "$['BsmtFin Type 1']"
+											},
+											"sink": {
+												"name": "bsmt_fin_type_1"
+											}
+										},
+										{
+											"source": {
+												"path": "$['BsmtFin SF 1']['$numberLong']"
+											},
+											"sink": {
+												"name": "bsmt_fin_sf_1"
+											}
+										},
+										{
+											"source": {
+												"path": "$['BsmtFin Type 2']"
+											},
+											"sink": {
+												"name": "bsmt_fin_type_2"
+											}
+										},
+										{
+											"source": {
+												"path": "$['BsmtFin SF 2']['$numberLong']"
+											},
+											"sink": {
+												"name": "bsmt_fin_sf_2"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Bsmt Unf SF']['$numberLong']"
+											},
+											"sink": {
+												"name": "bsmt_unf_sf"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Total Bsmt SF']['$numberLong']"
+											},
+											"sink": {
+												"name": "total_bsmt_sf"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Bsmt Full Bath']['$numberLong']"
+											},
+											"sink": {
+												"name": "bsmt_full_bath"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Bsmt Half Bath']['$numberLong']"
+											},
+											"sink": {
+												"name": "bsmt_half_bath"
+											}
+										}
+									],
+									"collectionReference": ""
+								}
+							},
+							{
+								"coleccion": "misc",
+								"mapping": {
+									"type": "TabularTranslator",
+									"mappings": [
+										{
+											"source": {
+												"path": "$['PID']['$numberLong']"
+											},
+											"sink": {
+												"name": "PID"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Misc Feature']"
+											},
+											"sink": {
+												"name": "misc_feature"
+											}
+										},
+										{
+											"source": {
+												"path": "$['Misc Val']['$numberLong']"
+											},
+											"sink": {
+												"name": "misc_val"
+											}
+										}
+									],
+									"collectionReference": ""
+								}
+							}
+						]
+					}
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/ds_mongo_coleccion')]",
+				"[concat(variables('factoryId'), '/datasets/ds_blob_csv')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/pl_ingesta_csv_raw')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "copy_csv_github_a_raw",
+						"type": "Copy",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"source": {
+								"type": "BinarySource",
+								"storeSettings": {
+									"type": "HttpReadSettings",
+									"requestMethod": "GET"
+								},
+								"formatSettings": {
+									"type": "BinaryReadSettings"
+								}
+							},
+							"sink": {
+								"type": "BinarySink",
+								"storeSettings": {
+									"type": "AzureBlobStorageWriteSettings"
+								}
+							},
+							"enableStaging": false
+						},
+						"inputs": [
+							{
+								"referenceName": "ds_http_ames_csv",
+								"type": "DatasetReference",
+								"parameters": {}
+							}
+						],
+						"outputs": [
+							{
+								"referenceName": "ds_blob_raw_ames_csv",
+								"type": "DatasetReference",
+								"parameters": {}
+							}
+						]
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"annotations": [],
+				"lastPublishTime": "2026-11-28T14:07:20Z"
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/ds_http_ames_csv')]",
+				"[concat(variables('factoryId'), '/datasets/ds_blob_raw_ames_csv')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/df_ames_integracion')]",
+			"type": "Microsoft.DataFactory/factories/dataflows",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"description": "Integra CSV Ames, PostgreSQL (Neon) y MongoDB (copiado a raw) por PID con LEFT JOIN desde el CSV; agrega FloorDetail antes de unir; aplica las transformaciones del enunciado y escribe salida.csv con 81 columnas en snake_case.",
+				"type": "MappingDataFlow",
+				"typeProperties": {
+					"sources": [
+						{
+							"dataset": {
+								"referenceName": "ds_blob_csv",
+								"type": "DatasetReference"
+							},
+							"name": "srcAmesCsv",
+							"description": "Ames Property.csv (universo de PID)"
+						},
+						{
+							"dataset": {
+								"referenceName": "ds_neon_tabla",
+								"type": "DatasetReference"
+							},
+							"name": "srcAmesDb"
+						},
+						{
+							"dataset": {
+								"referenceName": "ds_neon_tabla",
+								"type": "DatasetReference"
+							},
+							"name": "srcSale"
+						},
+						{
+							"dataset": {
+								"referenceName": "ds_neon_tabla",
+								"type": "DatasetReference"
+							},
+							"name": "srcFloor"
+						},
+						{
+							"dataset": {
+								"referenceName": "ds_neon_tabla",
+								"type": "DatasetReference"
+							},
+							"name": "srcTypeQuality"
+						},
+						{
+							"dataset": {
+								"referenceName": "ds_neon_tabla",
+								"type": "DatasetReference"
+							},
+							"name": "srcMsZoning"
+						},
+						{
+							"dataset": {
+								"referenceName": "ds_blob_csv",
+								"type": "DatasetReference"
+							},
+							"name": "srcGarage"
+						},
+						{
+							"dataset": {
+								"referenceName": "ds_blob_csv",
+								"type": "DatasetReference"
+							},
+							"name": "srcPool"
+						},
+						{
+							"dataset": {
+								"referenceName": "ds_blob_csv",
+								"type": "DatasetReference"
+							},
+							"name": "srcBsmt"
+						},
+						{
+							"dataset": {
+								"referenceName": "ds_blob_csv",
+								"type": "DatasetReference"
+							},
+							"name": "srcMisc"
+						}
+					],
+					"sinks": [
+						{
+							"name": "cacheTypeQuality"
+						},
+						{
+							"name": "cacheMsZoning"
+						},
+						{
+							"dataset": {
+								"referenceName": "ds_blob_csv",
+								"type": "DatasetReference"
+							},
+							"name": "sinkSalida",
+							"description": "out/salida/salida.csv"
+						}
+					],
+					"transformations": [
+						{
+							"name": "drvAmesCsv"
+						},
+						{
+							"name": "selAmesCsv"
+						},
+						{
+							"name": "drvAmesDb"
+						},
+						{
+							"name": "selAmesDb"
+						},
+						{
+							"name": "drvSale"
+						},
+						{
+							"name": "selSale"
+						},
+						{
+							"name": "aggFloor"
+						},
+						{
+							"name": "selGarage"
+						},
+						{
+							"name": "selPool"
+						},
+						{
+							"name": "selBsmt"
+						},
+						{
+							"name": "selMisc"
+						},
+						{
+							"name": "jDb"
+						},
+						{
+							"name": "jSale"
+						},
+						{
+							"name": "jFloor"
+						},
+						{
+							"name": "jGarage"
+						},
+						{
+							"name": "jBsmt"
+						},
+						{
+							"name": "jPool"
+						},
+						{
+							"name": "jMisc"
+						},
+						{
+							"name": "drvNulosMongo"
+						},
+						{
+							"name": "selSalida"
+						}
+					],
+					"scriptLines": [
+						"source(output(",
+						"          PID as long,",
+						"          {Lot Frontage} as integer,",
+						"          {Lot Area} as integer,",
+						"          Street as string,",
+						"          Alley as string,",
+						"          {Lot Shape} as string,",
+						"          {Land Contour} as string,",
+						"          Utilities as string,",
+						"          {Lot Config} as string,",
+						"          {Land Slope} as string,",
+						"          Neighborhood as string,",
+						"          {Condition 1} as string,",
+						"          {Condition 2} as string,",
+						"          {Bldg Type} as string,",
+						"          {House Style} as string,",
+						"          {Overall Qual} as integer,",
+						"          {Overall Cond} as integer,",
+						"          {Year Built} as integer,",
+						"          {Year Remod/Add} as integer",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     ignoreNoFilesFound: false) ~> srcAmesCsv",
+						"source(output(",
+						"          {Exter Cond} as long,",
+						"          {Exter Qual} as long,",
+						"          {Heating QC} as long,",
+						"          {Kitchen Qual} as long,",
+						"          {MS Zoning} as long,",
+						"          pid as long,",
+						"          {Roof Style} as string,",
+						"          {Roof Matl} as string,",
+						"          {Exterior 1st} as string,",
+						"          {Exterior 2nd} as string,",
+						"          {Mas Vnr Type} as string,",
+						"          {Mas Vnr Area} as long,",
+						"          foundation as string,",
+						"          heating as string,",
+						"          {Central Air} as boolean,",
+						"          electrical as string,",
+						"          {1st Flr SF} as long,",
+						"          {2nd Flr SF} as long,",
+						"          {Low Qual Fin SF} as long,",
+						"          {Kitchen AbvGr} as long,",
+						"          {TotRms AbvGrd} as long,",
+						"          functional as string,",
+						"          fireplaces as long,",
+						"          {Fireplace Qu} as string,",
+						"          {Paved Drive} as string,",
+						"          {Wood Deck SF} as long,",
+						"          {Open Porch SF} as long,",
+						"          {Enclosed Porch} as long,",
+						"          {3Ssn Porch} as long,",
+						"          {Screen Porch} as long,",
+						"          fence as string,",
+						"          {MS SubClass} as long",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     format: 'table') ~> srcAmesDb",
+						"source(output(",
+						"          pid as long,",
+						"          {Sale Date} as timestamp,",
+						"          {Sale Type} as string,",
+						"          {Sale Condition} as string,",
+						"          saleprice as long",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     format: 'table') ~> srcSale",
+						"source(output(",
+						"          pid as long,",
+						"          Floor as long,",
+						"          bedrooms as long,",
+						"          {Full Bath} as long,",
+						"          {Half Bath} as long",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     format: 'table') ~> srcFloor",
+						"source(output(",
+						"          id as long,",
+						"          code as string,",
+						"          description as string",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     format: 'table') ~> srcTypeQuality",
+						"source(output(",
+						"          id as long,",
+						"          description as string,",
+						"          code as string",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     isolationLevel: 'READ_UNCOMMITTED',",
+						"     format: 'table') ~> srcMsZoning",
+						"source(output(",
+						"          PID as long,",
+						"          garage_type as string,",
+						"          garage_yr_blt as integer,",
+						"          garage_finish as string,",
+						"          garage_cars as integer,",
+						"          garage_area as integer,",
+						"          garage_qual as string,",
+						"          garage_cond as string",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     ignoreNoFilesFound: false) ~> srcGarage",
+						"source(output(",
+						"          PID as long,",
+						"          pool_area as integer,",
+						"          pool_QC as string",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     ignoreNoFilesFound: false) ~> srcPool",
+						"source(output(",
+						"          PID as long,",
+						"          bsmt_qual as string,",
+						"          bsmt_cond as string,",
+						"          bsmt_exposure as string,",
+						"          bsmt_fin_type_1 as string,",
+						"          bsmt_fin_sf_1 as integer,",
+						"          bsmt_fin_type_2 as string,",
+						"          bsmt_fin_sf_2 as integer,",
+						"          bsmt_unf_sf as integer,",
+						"          total_bsmt_sf as integer,",
+						"          bsmt_full_bath as integer,",
+						"          bsmt_half_bath as integer",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     ignoreNoFilesFound: false) ~> srcBsmt",
+						"source(output(",
+						"          PID as long,",
+						"          misc_feature as string,",
+						"          misc_val as integer",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     ignoreNoFilesFound: false) ~> srcMisc",
+						"srcAmesCsv derive(lot_frontage = iifNull({Lot Frontage}, 0),",
+						"          year_remod_add = iifNull({Year Remod/Add}, {Year Built}),",
+						"          neighborhood_cod = case(Neighborhood == \"Bloomington Heights\", \"Blmngtn\", Neighborhood == \"Bluestem\", \"Blueste\", Neighborhood == \"Briardale\", \"BrDale\", Neighborhood == \"Brookside\", \"BrkSide\", Neighborhood == \"Clear Creek\", \"ClearCr\", Neighborhood == \"College Creek\", \"CollgCr\", Neighborhood == \"Crawford\", \"Crawfor\", Neighborhood == \"Edwards\", \"Edwards\", Neighborhood == \"Gilbert\", \"Gilbert\", Neighborhood == \"Greens\", \"Greens\", Neighborhood == \"GrnHill\", \"GrnHill\", Neighborhood == \"Iowa DOT and Rail Road\", \"IDOTRR\", Neighborhood == \"Landmrk\", \"Landmrk\", Neighborhood == \"Meadow Village\", \"MeadowV\", Neighborhood == \"Mitchell\", \"Mitchel\", Neighborhood == \"North Ames\", \"Names\", Neighborhood == \"Northpark Villa\", \"NPkVill\", Neighborhood == \"Northridge\", \"NoRidge\", Neighborhood == \"Northridge Heights\", \"NridgHt\", Neighborhood == \"Northwest Ames\", \"NWAmes\", Neighborhood == \"Old Town\", \"OldTown\", Neighborhood == \"Sawyer\", \"Sawyer\", Neighborhood == \"Sawyer West\", \"SawyerW\", Neighborhood == \"Somerset\", \"Somerst\", Neighborhood == \"South & West of Iowa State University\", \"SWISU\", Neighborhood == \"Stone Brook\", \"StoneBr\", Neighborhood == \"Timberland\", \"Timber\", Neighborhood == \"Veenker\", \"Veenker\", Neighborhood),",
+						"          condition_1 = case({Condition 1} == \"Adjacent to arterial street\", \"Artery\", {Condition 1} == \"Adjacent to feeder street\", \"Feedr\", {Condition 1} == \"Normal\", \"Norm\", {Condition 1} == \"Within 200' of North-South Railroad\", \"RRNn\", {Condition 1} == \"Adjacent to North-South Railroad\", \"RRAn\", {Condition 1} == \"Near positive off-site feature--park, greenbelt, etc.\", \"PosN\", {Condition 1} == \"Adjacent to postive off-site feature\", \"PosA\", {Condition 1} == \"Within 200' of East-West Railroad\", \"RRNe\", {Condition 1} == \"Adjacent to East-West Railroad\", \"RRAe\", {Condition 1}),",
+						"          condition_2 = case({Condition 2} == \"Adjacent to arterial street\", \"Artery\", {Condition 2} == \"Adjacent to feeder street\", \"Feedr\", {Condition 2} == \"Normal\", \"Norm\", {Condition 2} == \"Within 200' of North-South Railroad\", \"RRNn\", {Condition 2} == \"Adjacent to North-South Railroad\", \"RRAn\", {Condition 2} == \"Near positive off-site feature--park, greenbelt, etc.\", \"PosN\", {Condition 2} == \"Adjacent to postive off-site feature\", \"PosA\", {Condition 2} == \"Within 200' of East-West Railroad\", \"RRNe\", {Condition 2} == \"Adjacent to East-West Railroad\", \"RRAe\", {Condition 2}),",
+						"          lot_shape = case({Lot Shape} == \"Regular\", \"Reg\", {Lot Shape} == \"Slightly irregular\", \"IR1\", {Lot Shape} == \"Moderately Irregular\", \"IR2\", {Lot Shape} == \"Irregular\", \"IR3\", {Lot Shape})) ~> drvAmesCsv",
+						"drvAmesCsv select(mapColumn(",
+						"          PID,",
+						"          lot_frontage,",
+						"          lot_area = {Lot Area},",
+						"          street = Street,",
+						"          alley = Alley,",
+						"          lot_shape,",
+						"          land_contour = {Land Contour},",
+						"          utilities = Utilities,",
+						"          lot_config = {Lot Config},",
+						"          land_slope = {Land Slope},",
+						"          neighborhood = neighborhood_cod,",
+						"          condition_1,",
+						"          condition_2,",
+						"          bldg_type = {Bldg Type},",
+						"          house_style = {House Style},",
+						"          overall_qual = {Overall Qual},",
+						"          overall_cond = {Overall Cond},",
+						"          year_built = {Year Built},",
+						"          year_remod_add",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> selAmesCsv",
+						"srcAmesDb derive(exter_cond = cacheTypeQuality#lookup({Exter Cond}).code,",
+						"          exter_qual = cacheTypeQuality#lookup({Exter Qual}).code,",
+						"          heating_QC = cacheTypeQuality#lookup({Heating QC}).code,",
+						"          kitchen_qual = cacheTypeQuality#lookup({Kitchen Qual}).code,",
+						"          MS_zoning = cacheMsZoning#lookup({MS Zoning}).code,",
+						"          central_air = iif({Central Air}, 'Y', 'N'),",
+						"          gr_liv_area = iifNull({1st Flr SF}, 0) + iifNull({2nd Flr SF}, 0) + iifNull({Low Qual Fin SF}, 0),",
+						"          mas_vnr_type = iifNull({Mas Vnr Type}, 'NA'),",
+						"          mas_vnr_area = iifNull({Mas Vnr Area}, toLong(0)),",
+						"          electrical = iifNull(electrical, 'NA')) ~> drvAmesDb",
+						"drvAmesDb select(mapColumn(",
+						"          pid_db = pid,",
+						"          MS_sub_class = {MS SubClass},",
+						"          MS_zoning,",
+						"          roof_style = {Roof Style},",
+						"          roof_matl = {Roof Matl},",
+						"          exterior_1st = {Exterior 1st},",
+						"          exterior_2nd = {Exterior 2nd},",
+						"          mas_vnr_type,",
+						"          mas_vnr_area,",
+						"          exter_qual,",
+						"          exter_cond,",
+						"          foundation,",
+						"          heating,",
+						"          heating_QC,",
+						"          central_air,",
+						"          electrical,",
+						"          {1st_flr_sf} = {1st Flr SF},",
+						"          {2nd_flr_sf} = {2nd Flr SF},",
+						"          low_qual_fin_sf = {Low Qual Fin SF},",
+						"          gr_liv_area,",
+						"          kitchen_abv_gr = {Kitchen AbvGr},",
+						"          kitchen_qual,",
+						"          tot_rms_abv_grd = {TotRms AbvGrd},",
+						"          functional,",
+						"          fireplaces,",
+						"          fireplace_qu = {Fireplace Qu},",
+						"          paved_drive = {Paved Drive},",
+						"          wood_deck_sf = {Wood Deck SF},",
+						"          open_porch_sf = {Open Porch SF},",
+						"          enclosed_porch = {Enclosed Porch},",
+						"          {3ssn_porch} = {3Ssn Porch},",
+						"          screen_porch = {Screen Porch},",
+						"          fence",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> selAmesDb",
+						"srcSale derive(mo_sold = month({Sale Date}),",
+						"          yr_sold = year({Sale Date}),",
+						"          sale_type = trim({Sale Type}),",
+						"          sale_condition = trim({Sale Condition})) ~> drvSale",
+						"drvSale select(mapColumn(",
+						"          pid_sale = pid,",
+						"          mo_sold,",
+						"          yr_sold,",
+						"          sale_type,",
+						"          sale_condition,",
+						"          sale_price = saleprice",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> selSale",
+						"srcFloor aggregate(groupBy(pid_floor = pid),",
+						"     bedroom = sum(iifNull(bedrooms, toLong(0))),",
+						"          full_bath = sum(iifNull({Full Bath}, toLong(0))),",
+						"          half_bath = sum(iifNull({Half Bath}, toLong(0)))) ~> aggFloor",
+						"srcGarage select(mapColumn(",
+						"          pid_garage = PID,",
+						"          garage_type,",
+						"          garage_yr_blt,",
+						"          garage_finish,",
+						"          garage_cars,",
+						"          garage_area,",
+						"          garage_qual,",
+						"          garage_cond",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> selGarage",
+						"srcPool select(mapColumn(",
+						"          pid_pool = PID,",
+						"          pool_area,",
+						"          pool_QC",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> selPool",
+						"srcBsmt select(mapColumn(",
+						"          pid_bsmt = PID,",
+						"          bsmt_qual,",
+						"          bsmt_cond,",
+						"          bsmt_exposure,",
+						"          bsmt_fin_type_1,",
+						"          bsmt_fin_sf_1,",
+						"          bsmt_fin_type_2,",
+						"          bsmt_fin_sf_2,",
+						"          bsmt_unf_sf,",
+						"          total_bsmt_sf,",
+						"          bsmt_full_bath,",
+						"          bsmt_half_bath",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> selBsmt",
+						"srcMisc select(mapColumn(",
+						"          pid_misc = PID,",
+						"          misc_feature,",
+						"          misc_val",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> selMisc",
+						"selAmesCsv, selAmesDb join(PID == pid_db,",
+						"     joinType:'left',",
+						"     matchType:'exact',",
+						"     ignoreSpaces: false,",
+						"     broadcast: 'auto')~> jDb",
+						"jDb, selSale join(PID == pid_sale,",
+						"     joinType:'left',",
+						"     matchType:'exact',",
+						"     ignoreSpaces: false,",
+						"     broadcast: 'auto')~> jSale",
+						"jSale, aggFloor join(PID == pid_floor,",
+						"     joinType:'left',",
+						"     matchType:'exact',",
+						"     ignoreSpaces: false,",
+						"     broadcast: 'auto')~> jFloor",
+						"jFloor, selGarage join(PID == pid_garage,",
+						"     joinType:'left',",
+						"     matchType:'exact',",
+						"     ignoreSpaces: false,",
+						"     broadcast: 'auto')~> jGarage",
+						"jGarage, selBsmt join(PID == pid_bsmt,",
+						"     joinType:'left',",
+						"     matchType:'exact',",
+						"     ignoreSpaces: false,",
+						"     broadcast: 'auto')~> jBsmt",
+						"jBsmt, selPool join(PID == pid_pool,",
+						"     joinType:'left',",
+						"     matchType:'exact',",
+						"     ignoreSpaces: false,",
+						"     broadcast: 'auto')~> jPool",
+						"jPool, selMisc join(PID == pid_misc,",
+						"     joinType:'left',",
+						"     matchType:'exact',",
+						"     ignoreSpaces: false,",
+						"     broadcast: 'auto')~> jMisc",
+						"jMisc derive(garage_type = iifNull(garage_type, 'NA'),",
+						"          garage_finish = iifNull(garage_finish, 'NA'),",
+						"          garage_qual = iifNull(garage_qual, 'NA'),",
+						"          garage_cond = iifNull(garage_cond, 'NA'),",
+						"          bsmt_qual = iifNull(bsmt_qual, 'NA'),",
+						"          bsmt_cond = iifNull(bsmt_cond, 'NA'),",
+						"          bsmt_exposure = iifNull(bsmt_exposure, 'NA'),",
+						"          bsmt_fin_type_1 = iifNull(bsmt_fin_type_1, 'NA'),",
+						"          bsmt_fin_type_2 = iifNull(bsmt_fin_type_2, 'NA'),",
+						"          pool_QC = iifNull(pool_QC, 'NA'),",
+						"          misc_feature = iifNull(misc_feature, 'NA'),",
+						"          garage_yr_blt = iifNull(garage_yr_blt, 0),",
+						"          garage_cars = iifNull(garage_cars, 0),",
+						"          garage_area = iifNull(garage_area, 0),",
+						"          bsmt_fin_sf_1 = iifNull(bsmt_fin_sf_1, 0),",
+						"          bsmt_fin_sf_2 = iifNull(bsmt_fin_sf_2, 0),",
+						"          bsmt_unf_sf = iifNull(bsmt_unf_sf, 0),",
+						"          total_bsmt_sf = iifNull(total_bsmt_sf, 0),",
+						"          bsmt_full_bath = iifNull(bsmt_full_bath, 0),",
+						"          bsmt_half_bath = iifNull(bsmt_half_bath, 0),",
+						"          pool_area = iifNull(pool_area, 0),",
+						"          misc_val = iifNull(misc_val, 0)) ~> drvNulosMongo",
+						"drvNulosMongo select(mapColumn(",
+						"          PID,",
+						"          MS_sub_class,",
+						"          MS_zoning,",
+						"          lot_frontage,",
+						"          lot_area,",
+						"          street,",
+						"          alley,",
+						"          lot_shape,",
+						"          land_contour,",
+						"          utilities,",
+						"          lot_config,",
+						"          land_slope,",
+						"          neighborhood,",
+						"          condition_1,",
+						"          condition_2,",
+						"          bldg_type,",
+						"          house_style,",
+						"          overall_qual,",
+						"          overall_cond,",
+						"          year_built,",
+						"          year_remod_add,",
+						"          roof_style,",
+						"          roof_matl,",
+						"          exterior_1st,",
+						"          exterior_2nd,",
+						"          mas_vnr_type,",
+						"          mas_vnr_area,",
+						"          exter_qual,",
+						"          exter_cond,",
+						"          foundation,",
+						"          bsmt_qual,",
+						"          bsmt_cond,",
+						"          bsmt_exposure,",
+						"          bsmt_fin_type_1,",
+						"          bsmt_fin_sf_1,",
+						"          bsmt_fin_type_2,",
+						"          bsmt_fin_sf_2,",
+						"          bsmt_unf_sf,",
+						"          total_bsmt_sf,",
+						"          heating,",
+						"          heating_QC,",
+						"          central_air,",
+						"          electrical,",
+						"          {1st_flr_sf},",
+						"          {2nd_flr_sf},",
+						"          low_qual_fin_sf,",
+						"          gr_liv_area,",
+						"          bsmt_full_bath,",
+						"          bsmt_half_bath,",
+						"          full_bath,",
+						"          half_bath,",
+						"          bedroom,",
+						"          kitchen_abv_gr,",
+						"          kitchen_qual,",
+						"          tot_rms_abv_grd,",
+						"          functional,",
+						"          fireplaces,",
+						"          fireplace_qu,",
+						"          garage_type,",
+						"          garage_yr_blt,",
+						"          garage_finish,",
+						"          garage_cars,",
+						"          garage_area,",
+						"          garage_qual,",
+						"          garage_cond,",
+						"          paved_drive,",
+						"          wood_deck_sf,",
+						"          open_porch_sf,",
+						"          enclosed_porch,",
+						"          {3ssn_porch},",
+						"          screen_porch,",
+						"          pool_area,",
+						"          pool_QC,",
+						"          fence,",
+						"          misc_feature,",
+						"          misc_val,",
+						"          mo_sold,",
+						"          yr_sold,",
+						"          sale_type,",
+						"          sale_condition,",
+						"          sale_price",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> selSalida",
+						"srcTypeQuality sink(validateSchema: false,",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true,",
+						"     keys:['id'],",
+						"     store: 'cache',",
+						"     format: 'inline',",
+						"     output: false,",
+						"     saveOrder: 1) ~> cacheTypeQuality",
+						"srcMsZoning sink(validateSchema: false,",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true,",
+						"     keys:['id'],",
+						"     store: 'cache',",
+						"     format: 'inline',",
+						"     output: false,",
+						"     saveOrder: 1) ~> cacheMsZoning",
+						"selSalida sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     partitionFileNames:['salida.csv'],",
+						"     truncate: true,",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true,",
+						"     saveOrder: 2,",
+						"     partitionBy('hash', 1),",
+						"     preCommands: [],",
+						"     postCommands: []) ~> sinkSalida"
+					]
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/ds_blob_csv')]",
+				"[concat(variables('factoryId'), '/datasets/ds_neon_tabla')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/pl_ames_etl')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"description": "Pipeline maestro del proyecto Ames: 1) copia el CSV de GitHub a raw/ames, 2) copia las colecciones de MongoDB Atlas a raw/mongo, 3) ejecuta el Data Flow de integración que lee Neon directamente y escribe out/salida/salida.csv.",
+				"activities": [
+					{
+						"name": "run_ingesta_csv",
+						"type": "ExecutePipeline",
+						"dependsOn": [],
+						"policy": {
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"pipeline": {
+								"referenceName": "pl_ingesta_csv_raw",
+								"type": "PipelineReference"
+							},
+							"waitOnCompletion": true,
+							"parameters": {}
+						}
+					},
+					{
+						"name": "run_copia_mongo",
+						"type": "ExecutePipeline",
+						"dependsOn": [],
+						"policy": {
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"pipeline": {
+								"referenceName": "pl_copia_mongo_raw",
+								"type": "PipelineReference"
+							},
+							"waitOnCompletion": true,
+							"parameters": {}
+						}
+					},
+					{
+						"name": "df_integracion_salida",
+						"type": "ExecuteDataFlow",
+						"dependsOn": [
+							{
+								"activity": "run_ingesta_csv",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							},
+							{
+								"activity": "run_copia_mongo",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_ames_integracion",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"srcAmesCsv": {
+										"contenedor": "raw",
+										"carpeta": "ames",
+										"archivo": "AmesProperty.csv",
+										"delimitador": ";"
+									},
+									"srcAmesDb": {
+										"tabla": "amesdbtemp"
+									},
+									"srcSale": {
+										"tabla": "saleproperty"
+									},
+									"srcFloor": {
+										"tabla": "floordetail"
+									},
+									"srcTypeQuality": {
+										"tabla": "typequality"
+									},
+									"srcMsZoning": {
+										"tabla": "mszoning"
+									},
+									"srcGarage": {
+										"contenedor": "raw",
+										"carpeta": "mongo",
+										"archivo": "garage.csv",
+										"delimitador": ","
+									},
+									"srcPool": {
+										"contenedor": "raw",
+										"carpeta": "mongo",
+										"archivo": "pool.csv",
+										"delimitador": ","
+									},
+									"srcBsmt": {
+										"contenedor": "raw",
+										"carpeta": "mongo",
+										"archivo": "bsmt.csv",
+										"delimitador": ","
+									},
+									"srcMisc": {
+										"contenedor": "raw",
+										"carpeta": "mongo",
+										"archivo": "misc.csv",
+										"delimitador": ","
+									},
+									"cacheTypeQuality": {},
+									"cacheMsZoning": {},
+									"sinkSalida": {
+										"contenedor": "out",
+										"carpeta": "salida",
+										"archivo": "salida.csv",
+										"delimitador": ","
+									}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/pipelines/pl_ingesta_csv_raw')]",
+				"[concat(variables('factoryId'), '/pipelines/pl_copia_mongo_raw')]",
+				"[concat(variables('factoryId'), '/dataflows/df_ames_integracion')]"
+			]
+		}
+	]
+}
