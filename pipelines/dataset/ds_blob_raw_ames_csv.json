@@ -1,0 +1,19 @@
+{
+	"name": "ds_blob_raw_ames_csv",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_blob_ames1",
+			"type": "LinkedServiceReference"
+		},
+		"annotations": [],
+		"type": "Binary",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobStorageLocation",
+				"fileName": "AmesProperty.csv",
+				"container": "raw"
+			}
+		}
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}

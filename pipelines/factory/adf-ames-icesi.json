@@ -1,0 +1,16 @@
+{
+	"name": "adf-ames-icesi",
+	"properties": {
+		"trustModeClaimForMi": {
+			"value": "Disabled",
+			"editable": true,
+			"isExplicitlySet": false
+		}
+	},
+	"location": "northcentralus",
+	"identity": {
+		"type": "SystemAssigned",
+		"principalId": "4b32a254-b139-4875-a1df-aed0590d6842",
+		"tenantId": "e994072b-523e-4bfe-86e2-442c5e10b244"
+	}
+}
