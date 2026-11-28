@@ -23,10 +23,11 @@ Después de crear el repositorio, reemplacen esta sección con la información r
 
 | Integrante | Usuario de GitHub |
 |---|---|
-| `[Nombre completo]` | `@[usuario]` |
-| `[Nombre completo]` | `@[usuario]` |
-| `[Nombre completo]` | `@[usuario]` |
-| `[Nombre completo]` | `@[usuario]` |
+| Jose Moncayo | `@[usuario]` |
+| Jorge Baena | `@[usuario]` |
+| Alex Salazar | `@[usuario]` |
+| Angel Nodarse | `@[usuario]` |
+| David Gomez | `@[usuario]` |
 
 ## Objetivo
 
