@@ -1,6 +1,6 @@
 # Evidencias de Azure Data Factory
 
-Capturas tomadas el 28/11/2026 en la factoría `adf-ames-icesi` (North Central US). Las de monitoreo corresponden a la ejecución de `pl_ames_etl` del 28/11/2026 a las 10:49 (Pipeline run ID `4464789c-231e-401c-97c3-ead92123d28e`). Ninguna captura muestra contraseñas ni cadenas de conexión.
+Capturas tomadas el 28/11/2026 en la Data Factory `adf-ames-icesi`. Las de monitoreo corresponden a la ejecución de `pl_ames_etl` (Pipeline run ID `4464789c-231e-401c-97c3-ead92123d28e`).
 
 | Figura | Archivo | Qué demuestra | Sección del reporte |
 |---|---|---|---|
@@ -23,7 +23,7 @@ Capturas tomadas el 28/11/2026 en la factoría `adf-ames-icesi` (North Central U
 
 ## Resultado de la validación de salida.csv
 
-Notebook `notebooks/validar_salida_ames.ipynb`, convención `snake_case`, ejecutado el 28/11/2026 sobre la salida de la ejecución anterior: 28 pruebas aprobadas, 0 errores.
+Notebook `notebooks/validar_salida_ames.ipynb`, convención `snake_case`, ejecutado sobre la salida de la ejecución anterior: 28 pruebas aprobadas, 0 errores.
 
 | Criterio | Resultado observado | Estado |
 |---|---|---|
