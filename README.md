@@ -1,25 +1,13 @@
 # Proyecto Ames de Ingeniería de Datos I
 
-Este repositorio es el template del proyecto de la Unidad 4 de **Ingeniería de Datos I**. Cada equipo de cuatro estudiantes debe crear su propio repositorio a partir de este template y utilizarlo para organizar el pipeline, la salida, la validación y la documentación del proyecto.
+Proceso ETL en **Azure Data Factory** que integra por `PID` un archivo CSV, una base PostgreSQL en Neon y cuatro colecciones de MongoDB Atlas, y produce [`out/salida.csv`](out/salida.csv): una fila por cada una de las 2.930 propiedades del conjunto Ames, con los 81 campos del enunciado en `snake_case`.
 
-El proyecto consiste en construir en **Azure Data Factory** un proceso ETL que integra información de un archivo CSV, una base PostgreSQL en Neon y colecciones de MongoDB Atlas. El resultado requerido es `salida.csv`, con una fila por propiedad y los 81 campos establecidos en el enunciado.
-
-## Crear el repositorio del equipo
-
-1. Una sola persona del equipo debe abrir el [repositorio template](https://github.com/angievig/ETLIngenieriaDatos1).
-2. Debe seleccionar **Use this template** y luego **Create a new repository**.
-3. Debe elegir el nombre y la visibilidad indicados por la docente.
-4. Debe invitar como colaboradores a los otros tres integrantes.
-5. Cada integrante debe aceptar la invitación y clonar el repositorio con GitHub Desktop.
-
-La [guía para usar el repositorio en equipo](docs/GUIA_USO_REPOSITORIO_GITHUB.docx) explica este procedimiento paso a paso.
+Proyecto de la Unidad 4 del curso Ingeniería de Datos I, creado a partir del [repositorio template](https://github.com/angievig/ETLIngenieriaDatos1) del curso.
 
 ## Información del equipo
 
-Después de crear el repositorio, reemplacen esta sección con la información real del equipo.
-
 - **Nombre del equipo:** `[Completar]`
-- **Estado del proyecto:** `[En preparación | En desarrollo | Finalizado]`
+- **Estado del proyecto:** Finalizado
 
 | Integrante | Usuario de GitHub |
 |---|---|
@@ -27,93 +15,79 @@ Después de crear el repositorio, reemplacen esta sección con la información r
 | Jorge Baena | `@[usuario]` |
 | Alex Salazar | `@[usuario]` |
 | Angel Nodarse | `@[usuario]` |
-| David Gomez | `@[usuario]` |
+| David Gomez | `davidgom1122` |
 
-## Objetivo
+## Resultado
 
-Construir un pipeline ETL en Azure Data Factory que investigue e integre por `PID` las fuentes entregadas, aplique las transformaciones definidas en el enunciado y produzca una salida validable con una fila por propiedad.
-
-El equipo debe ampliar este objetivo en el reporte y relacionarlo con las decisiones de integración, las comprobaciones realizadas y los resultados observados.
+| Comprobación | Resultado |
+|---|---|
+| Ejecución de `pl_ames_etl` | *Succeeded* el 28/11/2026 (run ID `4464789c-231e-401c-97c3-ead92123d28e`, 4 min 11 s) |
+| Dimensiones de `salida.csv` | 2.930 filas × 81 columnas |
+| `PID` | Únicos; exactamente los 2.930 del CSV base |
+| Encabezados | `snake_case`, en el orden del enunciado; `PID`, `MS` y `QC` en mayúsculas |
+| Faltantes | Solo `NA` en cualitativos y `0` en numéricos |
+| Notebook de validación | 28 pruebas aprobadas, 0 errores |
+| Comparación con las fuentes | 0 diferencias por `PID` en los 81 campos |
 
 ## Fuentes y tecnologías
 
 | Componente | Uso en el proyecto |
 |---|---|
-| `sources/AmesProperty.csv` | Fuente de datos en formato CSV |
-| PostgreSQL en Neon | Tablas relacionales del proyecto |
+| `sources/AmesProperty.csv` | Fuente CSV; define el universo de 2.930 `PID` |
+| PostgreSQL en Neon | Tablas `amesdbtemp`, `saleproperty`, `floordetail` y los catálogos `typequality`, `mszoning` y `mssubclass` |
 | MongoDB Atlas | Colecciones `garage`, `pool`, `bsmt` y `misc` |
-| Azure Data Factory | Orquestación e implementación del ETL |
-| Jupyter y Python | Validación de `salida.csv` |
-
-No publiquen credenciales, tokens ni cadenas de conexión de estas plataformas.
-
-## Salida esperada
-
-El archivo final debe guardarse como `out/salida.csv` y cumplir las reglas del enunciado. Entre las comprobaciones principales se encuentran:
-
-- una fila por propiedad;
-- 81 campos en el orden solicitado;
-- unicidad y cobertura de `PID`;
-- uso consistente de camel case, snake case o kebab case, sin espacios;
-- conservación de `PID`, `MS` y `QC` en mayúsculas;
-- uso de `NA` y `0` como únicos marcadores permitidos para valores ausentes, según corresponda;
-- aplicación y validación de las transformaciones obligatorias.
-
-Las cifras observadas deben provenir de la ejecución del equipo. No deben copiarse conteos de referencia como si fueran resultados propios.
+| Azure Data Factory y Blob Storage | Orquestación del ETL; zona `raw` y salida `out` |
+| Jupyter y Python (pandas) | Perfilado de fuentes y validación de `salida.csv` |
 
 ## Estructura del repositorio
 
-| Ruta | Contenido esperado |
+| Ruta | Contenido |
 |---|---|
-| `sources/` | Fuentes originales, colecciones y scripts entregados |
-| `pipelines/` | Exportaciones y documentación del pipeline de ADF |
-| `notebooks/` | Notebook de validación y guía de uso |
-| `out/` | `salida.csv` y descripción de la salida final |
-| `docs/` | Guías para el reporte, la presentación y el uso del repositorio |
+| `sources/` | Fuentes originales: CSV, scripts SQL de Neon y exportaciones JSON de MongoDB |
+| `pipelines/` | Exportación JSON de ADF (linked services, datasets, pipelines y Data Flow) y su [índice](pipelines/pipelines.md) |
+| `out/` | `salida.csv` y su [descripción](out/out.md) con el diccionario de los 81 campos |
+| `notebooks/` | Notebook de validación ejecutado y `verificacion_complementaria.py` |
+| `ss_adf/`, `ss_sql/` | Capturas de evidencia de ADF y de las consultas en Neon |
+| `docs/` | Guías del curso para el reporte y la presentación |
 | `report.md` | Reporte del proyecto |
-| `README.md` | Presentación general y acceso a los entregables |
-
-No sobrescriban, renombren ni eliminen las fuentes originales sin una justificación explícita.
 
 ## Entregables
 
 - [Reporte del proyecto](report.md)
 - [Documentación del pipeline](pipelines/pipelines.md)
-- Archivo final `out/salida.csv`
-- [Descripción de la salida](out/out.md)
-- [Notebook de validación](notebooks/validar_salida_ames.ipynb)
-- Evidencias utilizadas en el reporte y la presentación
+- Archivo final [`out/salida.csv`](out/salida.csv) y su [descripción](out/out.md)
+- [Notebook de validación](notebooks/validar_salida_ames.ipynb) y [verificación complementaria](notebooks/verificacion_complementaria.py)
+- Evidencias: [capturas de ADF](ss_adf/README.md) y [consultas en Neon](ss_sql/)
+
+## Cómo reproducir
+
+1. En ADF Studio, ejecutar `pl_ames_etl` con *Add trigger → Trigger now* y descargar `out/salida/salida.csv` de la cuenta de almacenamiento a `out/salida.csv`.
+2. Validar la salida desde la raíz del repositorio (no requiere credenciales):
+
+```bash
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install pandas jupyter
+jupyter nbconvert --to notebook --execute --inplace notebooks/validar_salida_ames.ipynb
+python notebooks/verificacion_complementaria.py
+```
 
 ## Guías disponibles
 
-- [Uso del repositorio y trabajo en equipo](docs/GUIA_USO_REPOSITORIO_GITHUB.docx)
 - [Preparación del reporte](docs/GUIA_PREPARACION_REPORTE.md)
 - [Preparación de la presentación](docs/GUIA_PREPARACION_PRESENTACION.md)
 - [Uso del notebook de validación](notebooks/GUIA_USO_VALIDACION_SALIDA.md)
-
-## Trabajo en equipo
-
-Para reducir conflictos durante este primer proyecto:
-
-1. acuerden quién editará cada archivo;
-2. sincronicen el repositorio antes de comenzar;
-3. eviten que dos personas modifiquen simultáneamente el mismo archivo;
-4. revisen los cambios en GitHub Desktop antes de guardarlos;
-5. publiquen los cambios y avisen al equipo cuando terminen.
-
-Cada integrante debe trabajar desde su propia cuenta de GitHub. Los notebooks, documentos, imágenes y otros archivos binarios requieren especial coordinación porque no se combinan fácilmente.
 
 ## Seguridad
 
 Nunca incluyan en el repositorio:
 
 - contraseñas o tokens;
-- cadenas de conexión de Neon, MongoDB Atlas o Azure;
+- cadenas de conexión de Neon, MongoDB Atlas o Azure con credenciales;
 - archivos `.env` con valores reales;
 - capturas de pantalla con información de acceso;
 - rutas personales innecesarias.
 
-Si una credencial se publica accidentalmente, debe cambiarse o revocarse de inmediato. Borrarla del archivo no garantiza que desaparezca del historial.
+El 28/11/2026 se revisaron los archivos versionados, el historial de Git y las capturas sin encontrar credenciales (sección 9.6 del reporte). Las contraseñas de los linked services quedan cifradas dentro de ADF. Si una credencial se publica accidentalmente, debe cambiarse o revocarse de inmediato: borrarla del archivo no la elimina del historial.
 
 ## Licencia
 
