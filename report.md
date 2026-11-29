@@ -580,10 +580,25 @@ El proyecto es completamente reproducible siguiendo estos pasos:
 
 ## 10. Conclusiones y lecciones aprendidas
 
-> `[Pendiente completar por P5 / equipo]`
+**Conclusiones**
+• Dividir el proceso en dos ingestas paralelas hacia una zona intermedia (raw) antes de transformar los datos nos facilitó mucho el trabajo. Así logramos integrar sin tropiezos fuentes tan diferentes como un archivo CSV, PostgreSQL y MongoDB, asegurando que el archivo final (out/salida.csv) quede exactamente con las 81 columnas y la estructura que pedía el proyecto.
 
----
+• Tomar AmesProperty.csv como base principal y usar uniones left outer —sumando previamente los pisos de floordetail para pasar de 4.182 a 2.930 filas— fue clave para no duplicar viviendas por error. Gracias a esto, mantuvimos intacto el universo original de las 2.930 propiedades sin perder ni inflar registros.
+
+• Contar con un notebook independiente que ejecutara 28 validaciones automáticas nos permitió revisar cada regla de negocio frente a los datos originales. Esto nos dio la certeza de que las transformaciones se aplicaron bien, sin pérdida de información y con un resultado final confiable.
+
+**Lecciones aprendidas**
+•	Detectar antes del desarrollo aspectos como el espacio final en 'WD ' dentro de saleproperty, el tipo boolean de "Central Air" o la ausencia del 53,55 % de datos en Year Remod/Add evitó reprocesos y fallos silenciosos en etapas posteriores.
+
+•	Conectar Azure Data Factory directamente al repositorio de GitHub facilitó el trabajo colaborativo entre los cinco integrantes del equipo, manteniendo sincronizados los cambios en datasets, pipelines y expresiones del Data Flow sin sobreescribir avances.
+
 
 ## 11. Referencias y anexos
 
-> `[Pendiente completar]`
+**Referencias**
+
+•	Documentación oficial de Microsoft Azure Data Factory. *Mapping Data Flows, Lookup transformation, Cache sink y conectores para PostgreSQL y MongoDB Atlas.* Microsoft Learn.
+•	Repositorio oficial del proyecto (Equipo Ingeniería de Datos I): https://github.com/davidgom1122/IngDatos1 (fuentes en sources/, definiciones JSON de ADF en pipelines/, archivo final en out/salida.csv y pruebas en notebooks/validar_salida_ames.ipynb).
+
+**Anexos**
+
