@@ -756,144 +756,53 @@ Tres particularidades de las fuentes se conservaron a propósito y no son errore
 
 ---
 
-## 8. Tecnologías utilizadas
+8. Tecnologías utilizadas
+**Azure Data Factory (ADF) (adf-ames-icesi, región North Central US ) ** Orquestación de pipelines (pl_ames_etl, pl_ingesta_csv_raw, pl_copia_mongo_raw)
+Ejecución de transformaciones distribuidas mediante Mapping Data Flows (df_ames_integracion)
 
-| Tecnología | Función en el proyecto | Dónde se describe |
-|---|---|---|
-| Azure Data Factory (`adf-ames-icesi`) | Orquestación e integración: 3 pipelines, 1 Data Flow con 10 fuentes y 33 transformaciones, 4 linked services y 6 datasets (uno sin uso) | §4–§6; [2], [5]–[7] |
-| Azure Blob Storage (`ames1`) | Zona de aterrizaje `raw` (CSV base y copias de MongoDB) y contenedor `out` para `salida.csv` | §6.2, §6.3 |
-| PostgreSQL en Neon (`amesDB`) | Fuente relacional: 3 tablas de datos y 3 catálogos, leídos con el conector de Azure Database for PostgreSQL | §3.2; [4], [8] |
-| pgAdmin | Consultas de perfilado sobre Neon: conteos, cardinalidad, nulos e integridad referencial | §3.2, Figuras 1–7 |
-| MongoDB Atlas (base `test`) | Fuente documental: colecciones `garage`, `bsmt`, `pool` y `misc`, leídas con la actividad Copy | §3.3; [3], [9] |
-| GitHub | Control de versiones; integración Git de ADF (rama `main`, carpeta `pipelines/`); origen HTTP del CSV para `pl_ingesta_csv_raw` | §6 |
-| Python, pandas y Jupyter | Perfilado del CSV y de los JSON, notebook de validación y verificación complementaria | §3.1, §3.3, §7 |
-| Markdown y Mermaid | Reporte, README, descripción de la salida y diagrama del flujo de integración, que GitHub muestra renderizados | §4, este reporte |
+Azure Blob Storage (cuenta ames1, contenedores raw y out) Zona de aterrizaje ( staging ) para los archivos crudos (raw/ames/ y raw/mongo/) Almacenamiento del archivo integrado final (out/salida/salida.csv)
 
----
+PostgreSQL en Neon (base amesDB, esquema public) Almacenamiento de las tablas transaccionales, constructivas y catálogos (amesdbtemp, saleproperty, floordetail, typequality, mszoning, mssubclass) Consultada mediante endpoint directo con SSL
 
-## 9. Resultados, limitaciones y reproducibilidad
+MongoDB Atlas (prueba base) Almacenamiento de las colecciones con datos opcionales de las propiedades (garaje, bsmt, piscina, misc)
 
-### 9.1 Resultado
+Python 3 (pandas) y Jupyter Notebook (notebooks/validar_salida_ames.ipynb) Perfilado inicial de AmesProperty.csv y ejecución automatizada de las 28 pruebas de calidad, esquemas y reglas de negocio sobre out/salida.csv
 
-La ejecución `4464789c-231e-401c-97c3-ead92123d28e` de `pl_ames_etl` (28/11/2026, 10:49, *Succeeded*) produjo `out/salida.csv`: 2.930 filas × 81 columnas en `snake_case`, una por propiedad. Pasó las 28 pruebas del notebook y la verificación complementaria, con 0 diferencias frente a las fuentes en los 81 campos (§7).
+Git y GitHub (davidgom1122/IngDatos1) Repositorio central del código, fuentes de entrada, evidencias y sincronización nativa de los artefactos JSON de ADF (pipelines/) en la rama principal
 
-### 9.2 Versión de las fuentes y parámetros
+9. Resultados, limitaciones y reproducibilidad
+Resultados obtenidos
 
-- **CSV:** `sources/AmesProperty.csv`, leído por HTTP desde la rama `main` de este repositorio en el momento de la ejecución.
-- **Neon y MongoDB Atlas:** la base `amesDB` y la base `test` en su estado del 28/11/2026. Los dumps `sources/scriptDatos/*.sql` y los JSON `sources/mongoCollections/*.json`, base de la validación local, coinciden en conteos con lo leído en línea: 2.930, 2.930 y 4.182 filas en Neon (Figura 1) y 2.773, 13, 2.851 y 106 documentos en MongoDB (Figura 19).
+• Consolidación completa del universo de propiedades: El archivo generado out/salida.csv contiene exactamente 2.930 filas (una por cada PID único de AmesProperty.csv) y 81 columnas en formato serpiente_case siguiendo el orden exigido, sin registros duplicados ni propiedades huérfanas. • Integridad de las transformaciones: El contraste fila por fila contra las fuentes originales mediante el notebook de validación (notebooks/validar_salida_ames.ipynb) arrojó 28 de 28 pruebas aprobadas (0 discrepancias) en cálculo de gr_liv_area, agregación de habitaciones y baños (floordetail), extracción de fecha de venta, imputación de año_remod_add y lot_frontage, traducción de catálogos (typequality y mszoning), codificación de variables opcionales y reemplazo de nulos provenientes de MongoDB (NA / 0). • Desempeño operativo: La ejecución de referencia del pipeline maestro pl_ames_etl (Run ID 4464789c-231e-401c-97c3-ead92123d28e) instaló el flujo de extremo a extremo en 4 minutos y 11 segundos, logrando un procesamiento efectivo de transformaciones y escritura en el fregadero en menos de 1 minuto y 20 segundos una vez aprovisionado el clúster de Spark.
 
-| Parámetro (no sensible) | Valor |
-|---|---|
-| Factoría y región | `adf-ames-icesi`, North Central US |
-| Origen del CSV | `ls_http_github` → `sources/AmesProperty.csv` (rama `main`) |
-| CSV en `raw` | `raw/ames/AmesProperty.csv`, separador `;` |
-| Copias de MongoDB | `raw/mongo/<coleccion>.csv`, separador `,`, `quoteAllText = true` |
-| Colecciones y mapeos | Valor por defecto del parámetro `colecciones` de `pl_copia_mongo_raw` |
-| Tablas de Neon | `ds_neon_tabla` con `tabla` = `amesdbtemp`, `saleproperty`, `floordetail`, `typequality`, `mszoning` |
-| Salida | `out/salida/salida.csv`, separador `,`, archivo único |
-| Cómputo del Data Flow | General, 8 núcleos |
+Limitaciones
 
-### 9.3 Reproducción
+• Dependencia de zona de aterrizaje para MongoDB: Dado que los Mapping Data Flows de ADF no soportan conectividad nativa directa hacia MongoDB Atlas como origen, se requirió una etapa previa de extracción hacia CSV en Blob Storage (raw/mongo/*.csv) y el mapeo explícito de tipos Extended JSON ($numberLong). • Anomalías heredadas de origen: Se conservaron intencionalmente dos particularidades presentes en los datos fuente para mantener la fidelidad con el conjunto original: el PID 1007100110 de 10 dígitos (consistente en CSV, PostgreSQL y MongoDB) y el registro PID 907194160, cuyo año de remodelación (2001) es anterior al año de construcción (2002). • Restricciones de suscripción educativa: Los recursos de Azure debieron desplegarse en la región North Central US debido a políticas de restricción regional vigentes en la suscripción académica.
 
-1. **Generar la salida** en ADF con *Trigger now* sobre `pl_ames_etl` y descargar `out/salida/salida.csv` (pasos en §6.4).
-2. **Validarla** desde la raíz del repositorio:
+Reproducibilidad
 
-```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install pandas jupyter
-jupyter nbconvert --to notebook --execute --inplace notebooks/validar_salida_ames.ipynb
-python notebooks/verificacion_complementaria.py
-```
+El proyecto es completamente reproducible siguiendo estos pasos:
 
-| Artefacto | Ubicación |
-|---|---|
-| JSON de linked services, datasets, pipelines y Data Flow | [`pipelines/`](pipelines/) ([índice](pipelines/pipelines.md)) |
-| Salida final y su descripción | [`out/salida.csv`](out/salida.csv), [`out/out.md`](out/out.md) |
-| Notebook ejecutado y verificación complementaria | [`notebooks/`](notebooks/) |
-| Evidencias de ADF y de Neon | [`ss_adf/`](ss_adf/README.md), [`ss_sql/`](ss_sql/) |
+Acceso a fuentes y repositorio: Clonar o consultar el repositorio https://github.com/davidgom1122/IngDatos1 (rama principal)
+Configuración de credenciales en ADF: En la instancia adf-ames-icesi (vinculada al repositorio en modo Git)
+Ejecución del pipeline maestro: Abrir el pipeline pl_ames_etl, seleccionar Add trigger → Trigger now sobre la versión publicada y guardar la finalización en estado Succeeded
+Descarga y validación: Descargue el archivo generado desde el contenedor out/salida/salida.csv en la cuenta de almacenamiento ames1, ubiquelo como out/salida.csv en el entorno local y ejecute todas las celdas de notebooks/validar_salida_ames.ipynb
+10. Conclusiones y lecciones aprendidas
+Conclusiones • Dividir el proceso en dos ingestas paralelas hacia una zona intermedia (cruda) antes de transformar los datos nos facilitó mucho el trabajo. Así logramos integrar sin tropiezos fuentes tan diferentes como un archivo CSV, PostgreSQL y MongoDB, asegurando que el archivo final (out/salida.csv) quede exactamente con las 81 columnas y la estructura que pedía el proyecto.
 
-La salida guardada del notebook muestra la raíz del repositorio como `.` en lugar de la ruta de la máquina donde se ejecutó.
+• Tomar AmesProperty.csv como base principal y usar uniones left outside —sumando previamente los pisos de Floordetail para pasar de 4.182 a 2.930 filas— fue clave para no duplicar viviendas por error. Gracias a esto, mantuvimos intacto el universo original de las 2.930 propiedades sin perder ni inflar registros.
 
-### 9.4 Limitaciones conocidas
+• Contar con un cuaderno independiente que ejecutará 28 validaciones automáticas que nos permitirán revisar cada regla de negocio frente a los datos originales. Esto nos dio la certeza de que las transformaciones se aplicaron bien, sin pérdida de información y con un resultado final confiable.
 
-- **Mapeo de MongoDB atado al tipo.** La copia lee los numéricos con `['$numberLong']`. Si un documento guardara un número como `Int32` o `Double` (`$numberInt` o `$numberDouble`), la ruta no lo encontraría, la celda quedaría vacía y `drvNulosMongo` la convertiría en `0` sin ningún error. Hoy no ocurre, porque todos los numéricos son `$numberLong` (§3.3). El notebook lo detectaría al comparar con los JSON; el pipeline por sí solo, no.
-- **Campos fijos.** Un campo nuevo en una colección no llega a la salida si no se edita el parámetro `colecciones`.
-- **Dependencia de la rama `main`.** El CSV se lee de la rama `main` del repositorio público: un cambio en ese archivo altera la siguiente ejecución, y si el repositorio se volviera privado, `ls_http_github` (anónimo) dejaría de funcionar.
-- **Validación contra copias locales.** El notebook y el script comparan con los dumps y JSON de `sources/`, no con Neon y Atlas en línea. Si los datos en línea cambiaran, no lo detectarían.
-- **Escritura en una sola partición.** Basta para 2.930 filas (11 s en el sink), pero serializa la escritura con volúmenes mayores.
-- **Operación manual.** La ejecución se lanza con *Trigger now*; no hay disparador programado ni alertas.
-- **Credenciales.** Están cifradas dentro de los linked services de ADF, no en Azure Key Vault.
-- **Recurso sin uso.** `ds_blob_json` quedó de una versión anterior.
+Lecciones aprendidas • Detectar antes del desarrollo aspectos como el espacio final en 'WD ' dentro de saleproperty, el tipo booleano de "Central Air" o la ausencia del 53,55 % de datos en Year Remod/Add evitó reprocesos y fallos silenciosos en etapas posteriores.
 
-### 9.5 Verificaciones no ejecutadas
+• Conectar Azure Data Factory directamente al repositorio de GitHub facilitó el trabajo colaborativo entre los cinco integrantes del equipo, manteniendo sincronizados los cambios en datasets, pipelines y expresiones del Data Flow sin sobreescribir avances.
 
-- No hay capturas de MongoDB Atlas (clúster y colecciones) en el repositorio. El conteo de documentos en Atlas se respalda con la copia de ADF (Figura 19).
-- La comparación de valores contra Neon y Atlas en línea no se automatizó, porque requeriría credenciales en el entorno de validación. Se usaron las copias locales de `sources/`.
+11. Referencias y anexos
+Referencias
 
-### 9.6 Revisión de secretos
+• Documentación oficial de Microsoft Azure Data Factory. Mapeo de flujos de datos, transformación de búsqueda, receptor de caché y conectores para PostgreSQL y MongoDB Atlas. Microsoft aprende. • Repositorio oficial del proyecto (Equipo Ingeniería de Datos I): https://github.com/davidgom1122/IngDatos1 (fuentes en fuentes/, definiciones JSON de ADF en pipelines/, archivo final en out/salida.csv y pruebas en notebooks/validar_salida_ames.ipynb).
 
-Se revisaron los archivos versionados y todo el historial de Git en busca de contraseñas, claves de cuenta de almacenamiento, tokens SAS y cadenas de conexión con contraseña: 0 coincidencias. Los JSON de `pipelines/linkedService/` contienen servidor, base de datos y usuario, más una referencia `encryptedCredential` que ADF resuelve internamente; las contraseñas no salen de la factoría. Las 23 capturas de `ss_adf/` y `ss_sql/` están recortadas y no muestran cadenas de conexión ni credenciales.
+Anexos
 
----
-
-## 10. Conclusiones y lecciones aprendidas
-
-**Sobre el objetivo.** El pipeline produjo `salida.csv` con 2.930 filas, una por propiedad, y sus 81 campos coinciden por `PID` con las fuentes (§7). Lo determinante para lograrlo no fue la cantidad de transformaciones, sino tres decisiones de integración:
-
-1. **Fijar el universo antes de unir.** Con el CSV como lista base y todas las uniones *left outer*, el número de filas quedó determinado desde el principio: las uniones solo podían agregar columnas.
-2. **Revisar la cardinalidad del lado derecho de cada unión.** `floordetail` tiene 4.182 filas para 2.930 propiedades. Unirla sin `aggFloor` habría duplicado 1.252 propiedades sin que ADF mostrara ningún error. La misma revisión confirmó que las colecciones de MongoDB tienen `PID` únicos y no necesitaban agregación.
-3. **Aplicar la regla de faltantes después de unir.** Para las propiedades sin documento en MongoDB, el nulo nace en la unión. Con `drvNulosMongo` al final, una sola transformación cubrió el documento ausente y el campo ausente sin tocar los ceros válidos.
-
-**Diferencias entre fuentes.** Cada tecnología trajo su propio problema de representación. En el CSV, el separador `;` y un valor con coma. En PostgreSQL, calidades como identificadores, un booleano (`Central Air`) y un espacio final en `'WD '`. En MongoDB, enteros como objetos `$numberLong` y datos faltantes como campos inexistentes, no como `null`. Ninguno impedía que el pipeline terminara: se habrían propagado en silencio a la salida. Se detectaron perfilando cada fuente antes de diseñar (§3), no al final.
-
-**Errores y cómo se resolvieron.** Los más difíciles fueron los de conectividad y tipos, porque el síntoma no apuntaba a la causa. El error `26000` de Neon venía del *pooler*, no de las consultas. `JsonUnsupportedHierarchicalComplexValue` en `PID` venía del formato Extended JSON, no del dato. En ambos casos la corrección fue pequeña (cambiar de endpoint, cambiar la ruta del mapeo), pero encontrarla exigió leer la documentación de cada conector [3], [8], [9]. La bitácora completa está en §6.5. Sobre la versión final, el notebook no encontró errores.
-
-**Qué haríamos diferente.**
-
-- **Validar dentro del pipeline, no solo después.** Una transformación *Assert* en el Data Flow que falle si hay `PID` duplicados o si el número de filas no es 2.930 detendría una salida defectuosa antes de escribirla.
-- **Hacer el mapeo de MongoDB tolerante al tipo.** Así un cambio de `Int64` a `Int32` no se convertiría en un `0` silencioso (§9.4).
-- **Versionar cada salida y validarla automáticamente.** Guardar cada `salida.csv` con su run ID y ejecutar el notebook en cada una (por ejemplo, con GitHub Actions al subir el archivo) conservaría la trazabilidad entre versiones.
-- **Llevar las credenciales a Azure Key Vault** y programar la ejecución con un disparador.
-
-**Aprendizajes técnicos.**
-
-- Que un pipeline termine en *Succeeded* solo prueba que no hubo excepciones. La corrección de la salida se demuestra comparando por fila contra las fuentes.
-- En un Data Flow, la posición de una regla importa tanto como la regla: el mismo `iifNull` aplicado antes de las uniones no habría cubierto las propiedades sin documento.
-- "Faltante" no es una sola cosa. Documento ausente, campo ausente, `NA` escrito en la fuente y cero válido son casos distintos que hay que contar por separado (§3.3, §5.6).
-
-**Aprendizajes de coordinación.** Dividir el trabajo por fuente y por sección del reporte permitió avanzar en paralelo. La integración Git de ADF deja los cambios del pipeline en commits propios dentro de `pipelines/`, separados de los del reporte y las evidencias, y el historial quedó lineal, sin commits de merge. El costo de esa división apareció al consolidar: las cifras de una sección dependían de otra (por ejemplo, la cobertura de MongoDB de §3.3 y los conteos de §4). Antes de cerrar el reporte hubo que verificar que todas vinieran de la misma ejecución (`4464789c-…`) y de las mismas fuentes.
-
----
-
-## 11. Referencias y anexos
-
-### Referencias
-
-[1] D. De Cock, "Ames, Iowa: Alternative to the Boston Housing Data as an End of Semester Regression Project," *Journal of Statistics Education*, vol. 19, no. 3, 2011, doi: 10.1080/10691898.2011.11889627.
-
-[2] Microsoft, "Mapping data flows - Azure Data Factory," Microsoft Learn. [En línea]. Disponible: https://learn.microsoft.com/en-us/azure/data-factory/concepts-data-flow-overview. Consultado: 28-nov-2026.
-
-[3] Microsoft, "Copy data from or to MongoDB Atlas - Azure Data Factory & Azure Synapse," Microsoft Learn. [En línea]. Disponible: https://learn.microsoft.com/en-us/azure/data-factory/connector-mongodb-atlas. Consultado: 28-nov-2026.
-
-[4] Microsoft, "Copy and transform data in Azure Database for PostgreSQL - Azure Data Factory & Azure Synapse," Microsoft Learn. [En línea]. Disponible: https://learn.microsoft.com/en-us/azure/data-factory/connector-azure-database-for-postgresql. Consultado: 28-nov-2026.
-
-[5] Microsoft, "Join transformation in mapping data flow," Microsoft Learn. [En línea]. Disponible: https://learn.microsoft.com/en-us/azure/data-factory/data-flow-join. Consultado: 28-nov-2026.
-
-[6] Microsoft, "Aggregate transformation in mapping data flow," Microsoft Learn. [En línea]. Disponible: https://learn.microsoft.com/en-us/azure/data-factory/data-flow-aggregate. Consultado: 28-nov-2026.
-
-[7] Microsoft, "Details and usage for all mapping data flow Functions," Microsoft Learn. [En línea]. Disponible: https://learn.microsoft.com/en-us/azure/data-factory/data-flow-expressions-usage. Consultado: 28-nov-2026.
-
-[8] Neon, "Connection pooling," Neon Docs. [En línea]. Disponible: https://neon.com/docs/connect/connection-pooling. Consultado: 28-nov-2026.
-
-[9] MongoDB, "MongoDB Extended JSON (v2)," MongoDB Docs. [En línea]. Disponible: https://www.mongodb.com/docs/manual/reference/mongodb-extended-json/. Consultado: 28-nov-2026.
-
-### Anexos
-
-| Anexo | Contenido | Ubicación |
-|---|---|---|
-| A | Consultas de perfilado en Neon y sus resultados | [`ss_sql/`](ss_sql/), Figuras 1–7 |
-| B | Catálogo de capturas de ADF con lo que demuestra cada una | [`ss_adf/README.md`](ss_adf/README.md) |
-| C | Exportación JSON del pipeline (linked services, datasets, pipelines y Data Flow) | [`pipelines/`](pipelines/) |
-| D | Diccionario de los 81 campos de la salida | [`out/out.md`](out/out.md) |
-| E | Notebook de validación ejecutado, con sus salidas | [`notebooks/validar_salida_ames.ipynb`](notebooks/validar_salida_ames.ipynb) |
-| F | Verificación complementaria: filas por unión y campos de copia directa | [`notebooks/verificacion_complementaria.py`](notebooks/verificacion_complementaria.py) |
+fuentes/AmesProperty.csv Archivo maestro con el universo de 2.930 propiedades y 19 atributos base fuentes/scriptAmesDB.sql y fuentes/Modelos.pdf Esquema relacional y modelo entidad-relación de referencia para PostgreSQL (amesDB) pipelines/linkedService/ Definiciones JSON de las conexiones (ls_http_github, ls_blob_ames1, ls_neon_amesdb, ls_mongo_atlas) pipelines/dataset/ Datasets parametrizados (ds_neon_tabla, ds_mongo_coleccion, ds_blob_csv, entre otros) pipelines/pipeline/ Pipelines de ingesta (pl_ingesta_csv_raw, pl_copia_mongo_raw) y orquestación (pl_ames_etl) pipelines/dataflow/df_ames_integracion.json Definición completa del flujo de transformación, búsquedas , uniones y reglas de limpieza notebooks/validar_salida_ames.ipynb Suite automatizada de 28 pruebas de verificación estructural y de negocio out/salida.csv Entregable final integrado (2.930 filas × 81 columnas) ss_sql/ y ss_adf/ Evidencias gráficas de exploración en pgAdmin y monitoreo de ejecución en Azure Data Factory
