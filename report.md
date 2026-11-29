@@ -573,12 +573,10 @@ Repositorio central del código, fuentes de entrada, evidencias y sincronizació
 
 **Reproducibilidad**
 El proyecto es completamente reproducible siguiendo estos pasos:
-1.	Acceso a fuentes y repositorio: Clonar o consultar el repositorio https://github.com/davidgom1122/IngDatos1 (rama main)
-2.	Configuración de credenciales en ADF: En la instancia adf-ames-icesi (vinculada al repositorio en modo Git)
-3.	Ejecución del pipeline maestro: Abrir el pipeline pl_ames_etl, seleccionar Add trigger → Trigger now sobre la versión publicada y aguardar la finalización en estado *Succeeded* (~4 minutos).
-4.	Descarga y validación: Descargar el archivo generado desde el contenedor out/salida/salida.csv en la cuenta de almacenamiento ames1, ubicarlo como out/salida.csv en el entorno local y ejecutar todas las celdas de notebooks/validar_salida_ames.ipynb para verificar las 28 aserciones de calidad.
-
----
+1.	**Acceso a fuentes y repositorio:** Clonar o consultar el repositorio https://github.com/davidgom1122/IngDatos1 (rama main)
+2.	**Configuración de credenciales en ADF:** En la instancia adf-ames-icesi (vinculada al repositorio en modo Git)
+3.	**Ejecución del pipeline maestro:** Abrir el pipeline pl_ames_etl, seleccionar Add trigger → Trigger now sobre la versión publicada y aguardar la finalización en estado *Succeeded*
+4.	**Descarga y validación:** Descargar el archivo generado desde el contenedor out/salida/salida.csv en la cuenta de almacenamiento ames1, ubicarlo como out/salida.csv en el entorno local y ejecutar todas las celdas de notebooks/validar_salida_ames.ipynb
 
 ## 10. Conclusiones y lecciones aprendidas
 
