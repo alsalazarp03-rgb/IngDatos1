@@ -538,13 +538,45 @@ La ejecución de referencia es la del 28/11/2026 a las 10:49 (hora de Bogotá), 
 
 ## 8. Tecnologías utilizadas
 
-> `[Pendiente completar por P5 / equipo]`
+**Azure Data Factory (ADF) (adf-ames-icesi, región *North Central US*)	**
+Orquestación de pipelines (pl_ames_etl, pl_ingesta_csv_raw, pl_copia_mongo_raw)  
+Ejecución de transformaciones distribuidas mediante Mapping Data Flows (df_ames_integracion)
 
----
+**Azure Blob Storage (cuenta ames1, contenedores raw y out)**	
+Zona de aterrizaje (*staging*) para los archivos crudos (raw/ames/ y raw/mongo/) 
+Almacenamiento del archivo integrado final (out/salida/salida.csv)
+
+**PostgreSQL en Neon (base amesDB, esquema public)**	
+Almacenamiento de las tablas transaccionales, constructivas y catálogos (amesdbtemp, saleproperty, floordetail, typequality, mszoning, mssubclass)
+Consultada mediante endpoint directo con SSL
+
+**MongoDB Atlas (base test)**	
+Almacenamiento de las colecciones con datos opcionales de las propiedades (garage, bsmt, pool, misc)
+
+**Python 3 (pandas) y Jupyter Notebook (notebooks/validar_salida_ames.ipynb)**
+Perfilado inicial de AmesProperty.csv y ejecución automatizada de las 28 pruebas de calidad, esquemas y reglas de negocio sobre out/salida.csv
+
+**Git y GitHub (davidgom1122/IngDatos1)**
+Repositorio central del código, fuentes de entrada, evidencias y sincronización nativa de los artefactos JSON de ADF (pipelines/) en la rama main
 
 ## 9. Resultados, limitaciones y reproducibilidad
 
-> `[Pendiente completar por P5 / equipo]`
+**Resultados obtenidos**
+•	Consolidación completa del universo de propiedades: El archivo generado out/salida.csv contiene exactamente 2.930 filas (una por cada PID único de AmesProperty.csv) y 81 columnas en formato snake_case siguiendo el orden exigido, sin registros duplicados ni propiedades huérfanas.
+•	Integridad de las transformaciones: El contraste fila por fila contra las fuentes originales mediante el notebook de validación (notebooks/validar_salida_ames.ipynb) arrojó 28 de 28 pruebas aprobadas (0 discrepancias) en cálculo de gr_liv_area, agregación de habitaciones y baños (floordetail), extracción de fecha de venta, imputación de year_remod_add y lot_frontage, traducción de catálogos (typequality y mszoning), codificación de variables opcionales y reemplazo de nulos provenientes de MongoDB (NA / 0).
+•	Desempeño operativo: La ejecución de referencia del pipeline maestro pl_ames_etl (Run ID 4464789c-231e-401c-97c3-ead92123d28e) completó el flujo de extremo a extremo en 4 minutos y 11 segundos, logrando un procesamiento efectivo de transformaciones y escritura en el *sink* en menos de 1 minuto y 20 segundos una vez aprovisionado el clúster de Spark.
+
+**Limitaciones**
+•	Dependencia de zona de aterrizaje para MongoDB: Dado que los *Mapping Data Flows* de ADF no soportan conectividad nativa directa hacia MongoDB Atlas como origen, se requirió una etapa previa de extracción hacia CSV en Blob Storage (raw/mongo/*.csv) y el mapeo explícito de tipos *Extended JSON* ($numberLong).
+•	Anomalías heredadas de origen: Se conservaron intencionalmente dos particularidades presentes en los datos fuente para mantener fidelidad con el conjunto original: el PID 1007100110 de 10 dígitos (consistente en CSV, PostgreSQL y MongoDB) y el registro PID 907194160, cuyo año de remodelación (2001) es anterior al año de construcción (2002).
+•	Restricciones de suscripción educativa: Los recursos de Azure debieron desplegarse en la región *North Central US* debido a políticas de restricción regional vigentes en la suscripción académica.
+
+**Reproducibilidad**
+El proyecto es completamente reproducible siguiendo estos pasos:
+1.	Acceso a fuentes y repositorio: Clonar o consultar el repositorio https://github.com/davidgom1122/IngDatos1 (rama main)
+2.	Configuración de credenciales en ADF: En la instancia adf-ames-icesi (vinculada al repositorio en modo Git)
+3.	Ejecución del pipeline maestro: Abrir el pipeline pl_ames_etl, seleccionar Add trigger → Trigger now sobre la versión publicada y aguardar la finalización en estado *Succeeded* (~4 minutos).
+4.	Descarga y validación: Descargar el archivo generado desde el contenedor out/salida/salida.csv en la cuenta de almacenamiento ames1, ubicarlo como out/salida.csv en el entorno local y ejecutar todas las celdas de notebooks/validar_salida_ames.ipynb para verificar las 28 aserciones de calidad.
 
 ---
 
