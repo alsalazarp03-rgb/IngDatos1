@@ -562,16 +562,19 @@ Repositorio central del código, fuentes de entrada, evidencias y sincronizació
 ## 9. Resultados, limitaciones y reproducibilidad
 
 **Resultados obtenidos**
+
 •	Consolidación completa del universo de propiedades: El archivo generado out/salida.csv contiene exactamente 2.930 filas (una por cada PID único de AmesProperty.csv) y 81 columnas en formato snake_case siguiendo el orden exigido, sin registros duplicados ni propiedades huérfanas.
 •	Integridad de las transformaciones: El contraste fila por fila contra las fuentes originales mediante el notebook de validación (notebooks/validar_salida_ames.ipynb) arrojó 28 de 28 pruebas aprobadas (0 discrepancias) en cálculo de gr_liv_area, agregación de habitaciones y baños (floordetail), extracción de fecha de venta, imputación de year_remod_add y lot_frontage, traducción de catálogos (typequality y mszoning), codificación de variables opcionales y reemplazo de nulos provenientes de MongoDB (NA / 0).
 •	Desempeño operativo: La ejecución de referencia del pipeline maestro pl_ames_etl (Run ID 4464789c-231e-401c-97c3-ead92123d28e) completó el flujo de extremo a extremo en 4 minutos y 11 segundos, logrando un procesamiento efectivo de transformaciones y escritura en el *sink* en menos de 1 minuto y 20 segundos una vez aprovisionado el clúster de Spark.
 
 **Limitaciones**
+
 •	Dependencia de zona de aterrizaje para MongoDB: Dado que los *Mapping Data Flows* de ADF no soportan conectividad nativa directa hacia MongoDB Atlas como origen, se requirió una etapa previa de extracción hacia CSV en Blob Storage (raw/mongo/*.csv) y el mapeo explícito de tipos *Extended JSON* ($numberLong).
 •	Anomalías heredadas de origen: Se conservaron intencionalmente dos particularidades presentes en los datos fuente para mantener fidelidad con el conjunto original: el PID 1007100110 de 10 dígitos (consistente en CSV, PostgreSQL y MongoDB) y el registro PID 907194160, cuyo año de remodelación (2001) es anterior al año de construcción (2002).
 •	Restricciones de suscripción educativa: Los recursos de Azure debieron desplegarse en la región *North Central US* debido a políticas de restricción regional vigentes en la suscripción académica.
 
 **Reproducibilidad**
+
 El proyecto es completamente reproducible siguiendo estos pasos:
 1.	**Acceso a fuentes y repositorio:** Clonar o consultar el repositorio https://github.com/davidgom1122/IngDatos1 (rama main)
 2.	**Configuración de credenciales en ADF:** En la instancia adf-ames-icesi (vinculada al repositorio en modo Git)
@@ -601,4 +604,14 @@ El proyecto es completamente reproducible siguiendo estos pasos:
 •	Repositorio oficial del proyecto (Equipo Ingeniería de Datos I): https://github.com/davidgom1122/IngDatos1 (fuentes en sources/, definiciones JSON de ADF en pipelines/, archivo final en out/salida.csv y pruebas en notebooks/validar_salida_ames.ipynb).
 
 **Anexos**
+
+sources/AmesProperty.csv	Archivo maestro con el universo de 2.930 propiedades y 19 atributos base
+sources/scriptAmesDB.sql y sources/Modelos.pdf	Esquema relacional y modelo entidad-relación de referencia para PostgreSQL (amesDB)
+pipelines/linkedService/	Definiciones JSON de las conexiones (ls_http_github, ls_blob_ames1, ls_neon_amesdb, ls_mongo_atlas)
+pipelines/dataset/	Datasets parametrizados (ds_neon_tabla, ds_mongo_coleccion, ds_blob_csv, entre otros)
+pipelines/pipeline/	Pipelines de ingesta (pl_ingesta_csv_raw, pl_copia_mongo_raw) y orquestación (pl_ames_etl)
+pipelines/dataflow/df_ames_integracion.json	Definición completa del flujo de transformación, *lookups*, *joins* y reglas de limpieza
+notebooks/validar_salida_ames.ipynb	Suite automatizada de 28 pruebas de verificación estructural y de negocio
+out/salida.csv	Entregable final integrado (2.930 filas × 81 columnas)
+ss_sql/ y ss_adf/	Evidencias gráficas de exploración en pgAdmin y monitoreo de ejecución en Azure Data Factory
 
